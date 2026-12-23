@@ -215,3 +215,26 @@ dialog .acts .bad { background: #c62828; color: #fff; }
 #install li svg { width: 26px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* الشاشات القصيرة: كل شيء حتى زر الإضافة يظهر فوق الشريط السفلي */
+@media (max-height: 740px) {
+  .hero { min-height: calc(190px + var(--top)); padding-top: calc(8px + var(--top)); }
+  .hero .bar img { height: 48px; }
+  .pill { height: 34px; }
+  .hello { padding-top: 6px; font-size: 15px; }
+  h1 { font-size: 23px; margin-bottom: 8px; }
+  .value { height: 66px; }
+  .value .big strong { font-size: 32px; }
+  .body { padding-top: 12px; gap: 9px; }
+  .body .row { gap: 9px; }
+  .tile:not(.tall) { height: 82px; }
+  .glass, .field { height: 52px; }
+  .glow { min-height: 54px; }
+}
+@media (max-height: 600px) {
+  .hello { display: none; }
+  .hero { min-height: calc(150px + var(--top)); }
+  .tile:not(.tall) { height: 66px; }
+  .tile span { font-size: 19px; }
+  .money .field { height: 60px; }
+}
