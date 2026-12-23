@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق على الجوال ليعمل بدون إنترنت.
 // عند وجود إنترنت تُحدَّث النسخة في الخلفية وتظهر في الفتحة التالية.
-const CACHE = 'sehtak-sales-v1';
+const CACHE = 'sehtak-sales-v2';
 const FILES = [
   './', 'style.css', 'logic.js', 'report.js', 'app.js', 'manifest.webmanifest',
   'img/logo.png', 'img/hero.jpg', 'img/tile_carton.jpg', 'img/tile_pack.jpg',
@@ -8,16 +8,29 @@ const FILES = [
   'img/icon-180.png', 'img/icon-192.png',
 ];
 
+// الاستضافة تطلب من المتصفح التمسك بالملف 10 دقائق، فنلغي ذلك كي يظهر التحديث في الفتحة التالية.
+async function save(cache, key, response) {
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'no-cache');
+  await cache.put(key, new Response(await response.blob(), { status: response.status, headers }));
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()),
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await Promise.all(FILES.map(async (file) => {
+      const response = await fetch(file, { cache: 'reload' });
+      if (!response.ok) throw new Error(file);
+      await save(cache, file, response);
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('sehtak-sales-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -30,8 +43,8 @@ self.addEventListener('fetch', (event) => {
     caches.open(CACHE).then(async (cache) => {
       const saved = await cache.match(key, { ignoreSearch: true });
       const fresh = fetch(request, { cache: 'no-cache' })
-        .then((response) => {
-          if (response.ok) cache.put(key, response.clone());
+        .then(async (response) => {
+          if (response.ok) await save(cache, key, response.clone());
           return response;
         });
       if (!saved) return fresh;
