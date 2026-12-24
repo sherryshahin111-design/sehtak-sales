@@ -1,11 +1,12 @@
 // يرسم تقرير المشرف كصورة، بنفس محتوى نسخة الأندرويد.
 import {
-  SIZES, cash, countText, dayName, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, timeText, totals,
+  SIZES, cash, dayName, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, timeText, totals,
 } from './logic.js';
 
 const FONT = '-apple-system, "SF Arabic", "Geeza Pro", system-ui, "Noto Sans Arabic", sans-serif';
 const W = 400;
 const SOFT = '#b4afc4';
+const BRIGHT = '#f1eefa';
 const GOLD = '#ffd36b';
 const GREEN = '#4fe39a';
 const LINE = 'rgba(255,255,255,.12)';
@@ -38,13 +39,18 @@ export async function drawReport(byMonth, date) {
   // أقسام التقرير وارتفاعاتها، ومسافة واحدة بينها.
   const INFO = 104;
   const first = INFO + 76 + (status ? 34 : 0) + 14;
-  const sizesH = sold.length ? 42 + sold.length * 34 : 0;
+  // كل كارت: شريط عنوان 42 ثم أسطر 46، وبين الأسطر خط 1.
+  const rowsH = (n) => 42 + n * 46 + (n - 1);
+  const todayN = Math.max(1, (d.cartons ? 1 : 0) + (d.packs ? 1 : 0));
+  const totalN = m.empty ? 1 : 3;
+  const cashN = byMonth || !monthCash ? 1 : 2;
   let H = first;
   const place = (h) => { const y = H; H += h ? h + 12 : 0; return y; };
-  const yToday = place(byMonth ? 0 : 122);
-  const yTotal = place(122);
-  const ySizes = place(sizesH);
-  const yCash = place(122);
+  const yToday = place(byMonth ? 0 : rowsH(todayN));
+  const yTotal = place(rowsH(totalN));
+  const sizesH = 42 + 34 + sold.length * 43;
+  const ySizes = place(sold.length ? sizesH : 0);
+  const yCash = place(rowsH(cashN));
   H += 36;
 
   const canvas = document.createElement('canvas');
@@ -138,7 +144,7 @@ export async function drawReport(byMonth, date) {
   wave(INFO + 64, -12, 'rgba(181,155,255,.22)');
   c.restore();
   const info = (label, value, color) => (x, y, max) => {
-    text(label, x, y - 15, 13, { weight: 500, color: '#e3d8ff' });
+    text(label, x, y - 15, 15, { color: '#f1eaff' });
     text(value, x, y + 11, 19, { weight: 900, color, max });
   };
   columns(INFO + 38, [
@@ -147,64 +153,93 @@ export async function drawReport(byMonth, date) {
   ], 'rgba(255,255,255,.25)', 0);
   if (status) text(status, W / 2, INFO + 76 + 24, 16, { weight: 800, color: GOLD, max: cw });
 
-  // شكل واحد لكل الأقسام: عنوان، ثم أعمدة متساوية بدون مربعات داخلية.
-  const card = (y, h) => {
+  // شكل واحد لكل الأقسام: شريط عنوان ملوّن، ثم أسطر مثل الفاتورة.
+  const rule = (y) => { c.fillStyle = LINE; c.fillRect(34, y, W - 68, 1); };
+  const section = (y, h, title, note, rgb) => {
+    c.save();
     c.beginPath();
-    c.roundRect(18.5, y + 0.5, cw - 1, h - 1, 20);
+    c.roundRect(18.5, y + 0.5, cw - 1, h - 1, 18);
     c.fillStyle = '#15151d';
     c.fill();
-    c.strokeStyle = LINE;
+    c.save();
+    c.clip();
+    c.fillStyle = `rgba(${rgb},.22)`;
+    c.fillRect(18, y, cw, 42);
+    c.restore();
+    c.strokeStyle = `rgba(${rgb},.45)`;
     c.lineWidth = 1;
     c.stroke();
+    c.restore();
+    text(title, W - 34, y + 22, 19, { weight: 900, align: 'right' });
+    if (note) text(note, 34, y + 22, 14, { color: BRIGHT, align: 'left' });
   };
-  const section = (y, h, title, note) => {
-    card(y, h);
-    text(title, W - 35, y + 25, 17, { weight: 800, align: 'right' });
-    if (note) text(note, 35, y + 25, 13, { weight: 500, color: SOFT, align: 'left' });
+  // سطر: الكلام يمين والرقم شمال.
+  const line = (label, value, { unit = '', color = '#fff', strong } = {}) => (y) => {
+    if (strong) {
+      c.save();
+      c.beginPath();
+      c.roundRect(19, y, cw - 2, 45, [0, 0, 17, 17]);
+      c.fillStyle = 'rgba(255,211,107,.13)';
+      c.fill();
+      c.restore();
+    }
+    text(label, W - 34, y + 24, 18, { weight: strong ? 900 : 700, color: strong ? color : BRIGHT, align: 'right' });
+    let x = 34;
+    if (unit) {
+      text(unit, x, y + 26, 17, { weight: 800, color, align: 'left' });
+      x += c.measureText(unit).width + 6;
+    }
+    text(value, x, y + 24, 27, { weight: 900, color, align: 'left', max: 190 - x });
   };
-  const figure = (value, label, color) => (x, y, max) => {
-    text(value, x, y - 10, 32, { weight: 900, color: color || '#fff', max });
-    text(label, x, y + 21, 14, { weight: 600, color: color || SOFT, max });
-  };
-  const units = (unit, n) => figure(...countText(n, unit).split(' '));
-  const none = (value) => (x, y, max) => text(value, x, y, 20, { weight: 800, color: GOLD, max });
+  const none = (value) => (y) => text(value, W / 2, y + 24, 19, { weight: 800, color: GOLD });
+  const lines = (y, list) => list.forEach((draw, i) => {
+    const top = y + 42 + i * 47;
+    if (i) rule(top - 1);
+    draw(top);
+  });
 
   // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل.
   if (!byMonth) {
-    section(yToday, 122, 'مبيعات اليوم');
-    columns(yToday + 77, d.empty ? [none('لا يوجد بيع')] : [
-      ...(d.cartons ? [units('carton', d.cartons)] : []),
-      ...(d.packs ? [units('pack', d.packs)] : []),
+    section(yToday, rowsH(todayN), 'مبيعات اليوم', '', '181,155,255');
+    lines(yToday, d.empty ? [none('لا يوجد بيع')] : [
+      ...(d.cartons ? [line('عدد الكراتين', String(d.cartons))] : []),
+      ...(d.packs ? [line('عدد الشدات', String(d.packs))] : []),
     ]);
   }
 
   // كم كرتون وكم شدة من أول الشهر حتى يوم التقرير، ثم الصافي بالكرتون.
   const mo = date.getMonth() + 1;
   const range = date.getDate() === 1 ? `1/${mo}` : `من 1/${mo} إلى ${date.getDate()}/${mo}`;
-  section(yTotal, 122, byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', byMonth ? '' : range);
-  columns(yTotal + 77, m.empty ? [none('لا يوجد بيع')] : [
-    units('carton', m.cartons), units('pack', m.packs), figure(m.text, 'الصافي بالكرتون', GOLD),
+  section(yTotal, rowsH(totalN), byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', byMonth ? '' : range, '255,211,107');
+  lines(yTotal, m.empty ? [none('لا يوجد بيع')] : [
+    line('عدد الكراتين', String(m.cartons)),
+    line('عدد الشدات', String(m.packs)),
+    line('الصافي', m.text, { unit: 'كرتون', color: GOLD, strong: true }),
   ]);
 
   // الأحجام المباعة فقط، حتى لا تظهر صفوف أصفار.
   if (sold.length) {
-    card(ySizes, sizesH);
-    const inner = cw - 34;
-    const at = byMonth ? [0, 0.7] : [0, 0.4375, 0.8125];
+    section(ySizes, sizesH, 'المبيعات بالحجم', '', '92,200,255');
+    const inner = W - 68;
+    const at = byMonth ? [0, 2 / 3] : [0, 0.4, 0.8];
     const row = (y, cells, head) => cells.forEach((value, i) => {
-      const style = { weight: head ? 500 : 800, color: head ? SOFT : '#fff', max: inner * (byMonth ? 0.6 : 0.36) };
-      text(value, W - 35 - inner * at[i], y, head ? 13 : 16, i ? style : { ...style, align: 'right' });
+      const style = { weight: head ? 700 : 800, color: head ? '#5cc8ff' : '#fff', max: inner * (byMonth ? 0.6 : 0.38) };
+      text(value, W - 34 - inner * at[i], y, head ? 15 : 18, i ? style : { ...style, align: 'right' });
     });
-    const words = (list, size) => totals(list, size).words.replace(/^0$/, '-') || '-';
-    row(ySizes + 22, ['الحجم', ...(byMonth ? ['الشهر'] : ['اليوم', 'الإجمالي'])], true);
-    sold.forEach((size, i) => row(ySizes + 51 + i * 34,
-      [SIZES[size], ...(byMonth ? [] : [words(daySales, size)]), words(monthSales, size)]));
+    const words = (list, size) => (totals(list, size).empty ? '-' : totals(list, size).words);
+    row(ySizes + 60, ['الحجم', ...(byMonth ? ['الشهر'] : ['اليوم', 'الإجمالي'])], true);
+    sold.forEach((size, i) => {
+      const y = ySizes + 76 + i * 43;
+      rule(y);
+      row(y + 23, [SIZES[size], ...(byMonth ? [] : [words(daySales, size)]), words(monthSales, size)]);
+    });
   }
 
-  section(yCash, 122, 'التحصيل', 'بالريال');
-  columns(yCash + 77, monthCash ? [
-    ...(byMonth ? [] : [dayCash ? figure(formatMoney(dayCash), 'اليوم', GREEN) : none('لا يوجد')]),
-    figure(formatMoney(monthCash), byMonth ? 'إجمالي الشهر' : 'الإجمالي حتى اليوم', GREEN),
+  section(yCash, rowsH(cashN), 'التحصيل', '', '79,227,154');
+  const riyal = { unit: 'ريال', color: GREEN };
+  lines(yCash, monthCash ? [
+    ...(byMonth ? [] : [dayCash ? line('تحصيل اليوم', formatMoney(dayCash), riyal) : none('لا يوجد تحصيل اليوم')]),
+    line(byMonth ? 'إجمالي الشهر' : 'الإجمالي حتى اليوم', formatMoney(monthCash), riyal),
   ] : [none('لا يوجد تحصيل')]);
 
   const now = new Date();
