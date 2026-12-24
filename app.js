@@ -169,6 +169,10 @@ function sellScreen() {
   const past = state.pastDay;
   const today = sales.day(past || new Date());
   const last = today.at(-1);
+  // من أول الشهر حتى نفس اليوم المفتوح.
+  const on = past || new Date();
+  const end = new Date(on.getFullYear(), on.getMonth(), on.getDate() + 1);
+  const until = totals(sales.month(on).filter((s) => s.time < end));
   const tile = (kind, id, label) => {
     const on = state[kind] === id;
     return `<button class="tile ${on ? '' : 'dim'}" data-${kind}="${id}" aria-pressed="${on}"
@@ -177,6 +181,9 @@ function sellScreen() {
   screen.innerHTML = `${entryHero('أهلًا بيك 👋', 'بعت إيه النهارده؟',
     salesBar('sell', past ? `بعت ${weekday(past)}` : 'بعت اليوم', totals(today)))}
     <div class="body">
+      <div class="net"><div><b>إجمالي المبيعات حتى ${past ? weekday(past) : 'اليوم'}</b>
+        <small>${until.empty ? 'لا يوجد بيع من أول الشهر' : `${until.cartons && until.packs ? '' : 'من أول الشهر: '}${until.words}`}</small></div>
+        <span><strong>${until.text}</strong> كرتون</span></div>
       <div class="row">${Object.keys(UNITS).map((u) => tile('unit', u, UNITS[u].one)).join('')}</div>
       <div class="row">${UNITS[state.unit].sizes.map((s) => tile('size', s, SIZES[s])).join('')}</div>
       <div class="stepper"><button class="glass" data-step="1" aria-label="زيادة">+</button>

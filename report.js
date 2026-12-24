@@ -1,6 +1,6 @@
 // يرسم تقرير المشرف كصورة، بنفس محتوى نسخة الأندرويد.
 import {
-  SIZES, cash, dayName, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, timeText, totals,
+  SIZES, cash, countText, dayName, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, timeText, totals,
 } from './logic.js';
 
 const FONT = '-apple-system, "SF Arabic", "Geeza Pro", system-ui, "Noto Sans Arabic", sans-serif';
@@ -36,9 +36,11 @@ export async function drawReport(byMonth, date) {
   const shift = (status ? statusTop + 42 : cardTop + cardH) + 28 - 184;
   const d = totals(daySales);
   const m = totals(monthSales);
-  // بدون شدات لا يوجد سطر "يعني"، فيقصر الكارت.
-  const noPacks = m.packs ? 0 : 18;
-  const H = 668 + shift - noPacks;
+  // ارتفاع كارت اليوم ثم كارت الإجمالي (الفاضي أقصر لأنه بدون صافي).
+  const todayH = byMonth ? 0 : 114;
+  const totalH = m.empty ? 114 : 186;
+  const grow = todayH + (byMonth ? 0 : 12) + totalH - 104;
+  const H = 668 + shift + grow;
   const canvas = document.createElement('canvas');
   canvas.width = W * 3;
   canvas.height = H * 3;
@@ -166,9 +168,6 @@ export async function drawReport(byMonth, date) {
   }
   c.translate(0, shift);
 
-  // يوضح للمشرف أن رقم الشهر من أوله حتى يوم التقرير.
-  const monthTitle = byMonth || date.getDate() === 1
-    ? 'إجمالي الشهر' : `الشهر (من 1 إلى ${date.getDate()}/${date.getMonth() + 1})`;
   const title = (value, y, rgb) => {
     c.beginPath();
     c.roundRect(W - 24, y - 11, 6, 22, 3);
@@ -200,20 +199,77 @@ export async function drawReport(byMonth, date) {
     if (note) text(note, mid, y + 84, 14, { weight: 500, max: w - 20 });
   };
   const pair = (y, h, day, month, rgb) => {
-    if (byMonth) panel(18, y, W - 36, h, [monthTitle, ...month], rgb, true);
+    if (byMonth) panel(18, y, W - 36, h, ['تحصيل الشهر', ...month], rgb, true);
     else {
       panel(206, y, 176, h, day, rgb, true);
-      panel(18, y, 176, h, [monthTitle, ...month], rgb, false);
+      panel(18, y, 176, h, ['الإجمالي حتى اليوم', ...month], rgb, false);
     }
   };
 
   title('المبيعات', 184, PURPLE);
-  if (m.packs) text('كل شدتين = كرتون', 24, 184, 15, { color: '#ffd98a', align: 'left' });
-  // السطر الصغير نفس الكمية بالشدات، وليست بيعة ثانية.
-  const sold = (t) => (t.empty ? ['لا يوجد بيع'] : [t.text, 'كرتون', t.packs ? `يعني ${t.words}` : '']);
-  pair(204, 104 - noPacks, ['مبيعات اليوم', ...sold(d)], sold(m), PURPLE);
 
-  c.translate(0, -noPacks);
+  // رقم ووحدة في سطر واحد، يصغران معاً لو المكان ضيق.
+  const amount = (words, x, y, max, size, unitSize, color, unitColor, align = 'center') => {
+    const at = words.indexOf(' ');
+    const parts = [[words.slice(0, at), 900, size], [words.slice(at + 1), 800, unitSize]];
+    let k = 1;
+    let widths;
+    do {
+      widths = parts.map(([value, weight, px]) => {
+        c.font = `${weight} ${px * k}px ${FONT}`;
+        return c.measureText(value).width;
+      });
+      k -= 0.03;
+    } while (widths[0] + widths[1] + 7 > max && k > 0.3);
+    k += 0.03;
+    const all = widths[0] + widths[1] + 7;
+    const right = align === 'center' ? x + all / 2 : x + all;
+    text(parts[0][0], right, y, size * k, { weight: 900, color, align: 'right' });
+    text(parts[1][0], right - widths[0] - 7, y + (size - unitSize) * k * 0.28, unitSize * k, { weight: 800, color: unitColor, align: 'right' });
+  };
+  // الكرتون أزرق والشدة بنفسجي، حتى لا يختلط الرقمان.
+  const unitTile = (unit, n, x, y, w) => {
+    const rgb = unit === 'carton' ? '92,200,255' : PURPLE;
+    box(x, y, w, 60, 16, `rgba(${rgb},${n ? 0.16 : 0.05})`, `rgba(${rgb},${n ? 0.6 : 0.2})`, 1);
+    amount(countText(n, unit), x + w / 2, y + 31, w - 20, 34, 19, n ? '#fff' : '#bdb8cc', n ? `rgb(${rgb})` : '#bdb8cc');
+  };
+  const salesCard = (y, h, head, when, strong) => {
+    box(18, y, W - 36, h, 22, `rgba(${PURPLE},${strong ? 0.2 : 0.07})`, `rgba(${PURPLE},${strong ? 0.9 : 0.4})`);
+    text(head, W - 32, y + 23, 17, { weight: 800, align: 'right' });
+    text(when, 32, y + 23, 13, { weight: 500, color: '#dad5e8', align: 'left' });
+  };
+  const nothing = (y) => text('لا يوجد بيع', W / 2, y + 72, 22, { weight: 800, color: '#ffd98a' });
+
+  // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل.
+  let y0 = 204;
+  if (!byMonth) {
+    salesCard(y0, todayH, 'مبيعات اليوم', dayName(date), true);
+    if (d.empty) nothing(y0);
+    else if (d.cartons && d.packs) {
+      unitTile('carton', d.cartons, 205, y0 + 42, 165);
+      unitTile('pack', d.packs, 30, y0 + 42, 165);
+    } else unitTile(d.packs ? 'pack' : 'carton', d.packs || d.cartons, 30, y0 + 42, 340);
+    y0 += todayH + 12;
+  }
+  // كم كرتون وكم شدة من أول الشهر حتى يوم التقرير، ثم الصافي بالكرتون.
+  const mo = date.getMonth() + 1;
+  const range = byMonth ? monthName(date)
+    : date.getDate() === 1 ? `1/${mo}` : `من 1/${mo} إلى ${date.getDate()}/${mo}`;
+  salesCard(y0, totalH, byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', range, byMonth);
+  if (m.empty) nothing(y0);
+  else {
+    unitTile('carton', m.cartons, 205, y0 + 42, 165);
+    unitTile('pack', m.packs, 30, y0 + 42, 165);
+    const ny = y0 + 112;
+    g = c.createLinearGradient(370, 0, 30, 0);
+    g.addColorStop(0, 'rgba(255,200,87,.35)');
+    g.addColorStop(1, 'rgba(255,200,87,.12)');
+    box(30, ny, 340, 62, 16, g, '#ffc857');
+    text('الصافي', 354, ny + 22, 21, { weight: 900, color: '#ffe08a', align: 'right' });
+    text('كل شدتين = كرتون', 354, ny + 46, 12.5, { weight: 500, align: 'right' });
+    amount(`${m.text} كرتون`, 46, ny + 32, 170, 36, 19, '#ffe08a', '#ffe08a', 'left');
+  }
+  c.translate(0, grow);
 
   // جدول الأحجام
   const ty = 322;
@@ -222,7 +278,7 @@ export async function drawReport(byMonth, date) {
   const row = (i) => ty + 19 + i * 36;
   text('الحجم', cols[0], row(0), 14, { color: '#bdb8cc' });
   if (!byMonth) text('اليوم', cols[1], row(0), 14, { color: '#bdb8cc' });
-  text('الشهر', cols[2], row(0), 14, { color: '#bdb8cc' });
+  text(byMonth ? 'الشهر' : 'الإجمالي', cols[2], row(0), 14, { color: '#bdb8cc' });
   Object.keys(SIZES).forEach((size, i) => {
     c.fillStyle = 'rgba(255,255,255,.13)';
     c.fillRect(28, row(i + 1) - 18, W - 56, 1);

@@ -83,6 +83,17 @@ h1 { font-size: clamp(23px, 7vw, 28px); line-height: 1.35; font-weight: 800; mar
 .row { display: flex; gap: 12px; }
 .row > * { flex: 1; min-width: 0; }
 
+/* المربع الذهبي: إجمالي المبيعات من أول الشهر حتى نفس اليوم */
+.net {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 54px; padding: 0 16px; border-radius: 16px;
+  background: linear-gradient(to left, rgba(255, 200, 87, .35), rgba(255, 200, 87, .12)); border: 1.4px solid rgba(255, 200, 87, .7);
+}
+.net > div { min-width: 0; }
+.net b { display: block; font-size: clamp(13px, 4.1vw, 15.5px); font-weight: 800; white-space: nowrap; }
+.net small { display: block; font-size: clamp(11px, 3.4vw, 12.5px); color: #e9dfc4; white-space: nowrap; }
+.net span { white-space: nowrap; font-size: 15px; font-weight: 800; color: #ffe08a; }
+.net strong { font-size: clamp(21px, 7vw, 27px); font-weight: 900; }
+
 /* كروت الصور */
 .tile {
   position: relative; overflow: hidden; height: 100px; border-radius: 24px; text-align: right;
@@ -250,13 +261,14 @@ dialog.cal { padding: 18px 14px 6px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* الشاشات القصيرة: كل شيء حتى زر الإضافة يظهر فوق الشريط السفلي */
-@media (max-height: 740px) {
+@media (max-height: 880px) {
   .hero { min-height: calc(190px + var(--top)); padding-top: calc(8px + var(--top)); }
   .hero .bar img { height: 48px; }
   .pill { height: 34px; }
   .hello { padding-top: 6px; font-size: 15px; }
   h1 { font-size: 23px; margin-bottom: 8px; }
   .value { height: 66px; }
+  .net { height: 48px; }
   .value .big strong { font-size: 32px; }
   .body { padding-top: 12px; gap: 9px; }
   .body .row { gap: 9px; }
@@ -264,10 +276,12 @@ dialog.cal { padding: 18px 14px 6px; text-align: center; }
   .glass, .field { height: 52px; }
   .glow { min-height: 54px; }
 }
-@media (max-height: 600px) {
+@media (max-height: 700px) {
   .hello { display: none; }
   .hero { min-height: calc(150px + var(--top)); }
   .tile:not(.tall) { height: 66px; }
   .tile span { font-size: 19px; }
   .money .field { height: 60px; }
 }
+/* أصغر الشاشات: زر الإضافة أهم، فينزل الإجمالي تحته */
+@media (max-height: 600px) { .net { order: 9; } }
