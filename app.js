@@ -88,7 +88,7 @@ function pickDay(selected, first) {
 const GOLD = { 0: 137, 1: 105, 2: 123, 3: 126, 4: 137, 5: 132, 6: 135, 7: 121, 8: 139, 9: 135, '.': 60, ',': 70 };
 const GOLD_FILE = { '.': 'd', ',': 'c' };
 const SCENE = 253; // ارتفاع مشهد التسجيل لعرض 360
-const SMALL = 192; // ومشهد التحصيل ومبيعاتي
+const SMALL = 192; // ومشهد التحصيل
 
 /** رقم ذهبي مجسم منتصفه cx و cy، يصغر وحده كلما طال فلا يتعدى room. */
 function gold(text, cx, cy, room, tall) {
@@ -113,7 +113,7 @@ function arc(cx, cy, r, a, b, stroke, width, more = '') {
 }
 
 /** الدايرة: الصافي في النص، والأزرق نصيب الكراتين، والبنفسجي نصيب الشدات. */
-function ring(t) {
+function ring(t, report) {
   const [cx, cy, r] = [270, 121, 59];
   const gap = 0.028;
   const share = t.empty ? 0 : t.cartons / t.value;
@@ -127,7 +127,9 @@ function ring(t) {
   return `<circle cx="${cx}" cy="${cy}" r="65.5" fill="#0e0b1e" fill-opacity=".95"/>
     ${t.empty ? '' : all(0, 0, 'filter="url(#glow)" opacity=".85"')}${all(5, 1)}${all(0, 2)}
     ${arc(cx, cy, r + 3.1, 0.03, 0.25, '#fff', 2.2, 'stroke-opacity=".7"')}
-    ${words('إجمالي مبيعاتي', cx, cy - 22, 11.8, '#fff')}${gold(t.text, cx, cy + 7, 89, 50)}${words('كرتون', cx, cy + 40, 14, '#ffdf8f')}`;
+    ${report // "صافي كرتون" تكفي، فلا تتكرر الكلمة تحت الرقم
+    ? words('صافي كرتون', cx, cy - 17, 14, '#fff') + gold(t.text, cx, cy + 14, 94, 50)
+    : words('إجمالي مبيعاتي', cx, cy - 22, 11.8, '#fff') + gold(t.text, cx, cy + 7, 89, 50) + words('كرتون', cx, cy + 40, 14, '#ffdf8f')}`;
 }
 
 function gem(name, count, x, y) {
@@ -136,25 +138,31 @@ function gem(name, count, x, y) {
     <text class="num" x="${x + 36}" y="${y + 29}" font-size="${size}" fill="#fff">${count}</text>`;
 }
 
-/** مشهد شاشة التسجيل: اللوجو والإزازة شمال، والتاريخ والدايرة والمربعين يمين. */
-function drawScene(t) {
+/** مشهد التسجيل ومبيعاتي: اللوجو والإزازة شمال، والدايرة والمربعين يمين. */
+function drawScene(t, report) {
   const box = $('.scene');
   const width = box.clientWidth;
+  // في مبيعاتي لا يوجد زر تاريخ، فترتفع الدايرة مكانه.
+  const up = report ? 53 : 0;
+  const design = SCENE - up;
   // المشهد يأخذ المساحة الباقية، بشرط أن يظهر زر الإضافة وآخر إضافة كاملين.
   const last = $('.line', screen) ? 0 : 55;
   const room = tallest() - navSpace - parseFloat(getComputedStyle(box).paddingTop) - $('.body').offsetHeight - last - 4;
-  const k = Math.max(tallest() <= 600 ? 0.66 : 0.76, Math.min(width / 360, 1.25, room / SCENE));
+  const k = report ? smallScale(width) : Math.max(tallest() <= 600 ? 0.66 : 0.76, Math.min(width / 360, 1.25, room / SCENE));
   // العمود اليمين على هامش الشاشة، والإزازة في منتصف الباقي.
   const column = width - 16 - 345 * k;
   const middle = (column + 195 * k) / 2;
-  $('.art', box).innerHTML = `<svg width="${width}" height="${SCENE * k}" role="img" aria-label="إجمالي مبيعاتي ${t.text} كرتون: ${t.cartons} كرتون و ${t.packs} شدة">
+  $('.art', box).innerHTML = `<svg width="${width}" height="${design * k}" role="img" aria-label="${report ? 'صافي' : 'إجمالي مبيعاتي'} ${t.text} كرتون: ${t.cartons} كرتون و ${t.packs} شدة">
     <defs><linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="55" y2="187"><stop stop-color="#6fd3ff"/><stop offset="1" stop-color="#0c6fb8"/></linearGradient>
       <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="55" y2="187"><stop stop-color="#cfa0ff"/><stop offset="1" stop-color="#5a27b8"/></linearGradient>
       <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>
-    ${bottleAndLogo(middle, SCENE * k, k)}
-    <g transform="translate(${column}) scale(${k})">${ring(t)}${gem('carton', t.cartons, 273, 197)}${gem('pack', t.packs, 195, 197)}</g></svg>`;
-  placeDay(column + 270 * k);
+    ${bottleAndLogo(middle, design * k, (k * design) / SCENE)}
+    <g transform="translate(${column} ${-up * k}) scale(${k})">${ring(t, report)}${gem('carton', t.cartons, 273, 197)}${gem('pack', t.packs, 195, 197)}</g></svg>`;
+  if (!report) placeDay(column + 270 * k);
 }
+
+/** مشهد التحصيل ومبيعاتي بعرض الشاشة، ويصغر على الجوالات القصيرة. */
+const smallScale = (width) => Math.min(width / 360, tallest() <= 600 ? 0.8 : tallest() <= 700 ? 0.9 : 1.2);
 
 /** الإزازة واقفة على bottom، واللوجو فوقها. */
 function bottleAndLogo(middle, bottom, k) {
@@ -170,26 +178,20 @@ function placeDay(middle) {
   day.style.left = `${Math.min(middle - day.offsetWidth / 2, $('.scene').clientWidth - 16 - day.offsetWidth)}px`;
 }
 
-/** مشهد التحصيل ومبيعاتي: الصورة شمال، والمجموع في إطار ذهبي منوّر يمين. */
-function drawTotal({ label, text, unit, count, money }) {
+/** مشهد التحصيل: الفلوس شمال، والتاريخ والمجموع في إطار ذهبي يمين. */
+function drawCash(label, text, note) {
   const box = $('.scene');
   const width = box.clientWidth;
-  const tight = tallest() <= 600 ? 0.8 : tallest() <= 700 ? 0.9 : 1.2;
-  const k = Math.min(width / 360, tight);
+  const k = smallScale(width);
   const column = width - 16 - 349 * k;
   const middle = (column + 191 * k) / 2;
-  const y = money ? 49 : 3; // فوق إطار التحصيل يوجد زر التاريخ
-  const frame = `<image href="img/total_${money ? 'cash' : 'sales'}.webp" x="145" y="${y - 46}" width="250" height="196"/>
-    ${words(label, 270, y + 23, 15, '#fff')}${gold(text, 270, y + 58, 130, 58)}${words(unit, 270, y + 94, 15, '#ffdf8f')}`;
-  const about = money
-    ? `<rect x="218" y="164" width="104" height="23" rx="11.5" fill="#08080d" fill-opacity=".62"/>${words(count, 270, 180, 13, '#e6f8ff')}`
-    : `${gem('carton', count.cartons, 273, 122)}${gem('pack', count.packs, 195, 122)}`;
-  const coins = `<ellipse class="water" cx="${middle}" cy="${165 * k}" rx="${84 * k}" ry="${17 * k}"/><ellipse class="wave" cx="${middle}" cy="${165 * k}" rx="${80 * k}" ry="${15.5 * k}"/><ellipse class="wave" cx="${middle}" cy="${165 * k}" rx="${63 * k}" ry="${11.5 * k}"/>
-    <image class="coins" href="img/coins.webp" x="${middle - 69 * k}" y="${68 * k}" width="${138 * k}" height="${99 * k}"/>${logo(middle, 0.86 * k)}`;
-  const spoken = `${label} ${text} ${unit}${money ? `، ${count}` : `: ${count.cartons} كرتون و ${count.packs} شدة`}`;
-  $('.art', box).innerHTML = `<svg width="${width}" height="${SMALL * k}" role="img" aria-label="${spoken}">
-    ${money ? coins : bottleAndLogo(middle, SMALL * k, 0.76 * k)}<g transform="translate(${column}) scale(${k})">${frame}${about}</g></svg>`;
-  if (money) placeDay(column + 270 * k);
+  $('.art', box).innerHTML = `<svg width="${width}" height="${SMALL * k}" role="img" aria-label="${label} ${text} ريال، ${note}">
+    <ellipse class="water" cx="${middle}" cy="${165 * k}" rx="${84 * k}" ry="${17 * k}"/><ellipse class="wave" cx="${middle}" cy="${165 * k}" rx="${80 * k}" ry="${15.5 * k}"/><ellipse class="wave" cx="${middle}" cy="${165 * k}" rx="${63 * k}" ry="${11.5 * k}"/>
+    <image class="coins" href="img/coins.webp" x="${middle - 69 * k}" y="${68 * k}" width="${138 * k}" height="${99 * k}"/>${logo(middle, 0.86 * k)}
+    <g transform="translate(${column}) scale(${k})"><image href="img/total_cash.webp" x="145" y="3" width="250" height="196"/>
+      ${words(label, 270, 72, 15, '#fff')}${gold(text, 270, 107, 130, 58)}${words('ريال', 270, 143, 15, '#ffdf8f')}
+      <rect x="218" y="164" width="104" height="23" rx="11.5" fill="#08080d" fill-opacity=".62"/>${words(note, 270, 180, 13, '#e6f8ff')}</g></svg>`;
+  placeDay(column + 270 * k);
 }
 
 // لوحة المفاتيح تصغّر الشاشة في بعض المتصفحات، فنحتفظ بالارتفاع الكامل.
@@ -337,13 +339,8 @@ function cashScreen() {
       <p class="total-cash">إجمالي تحصيل ${sameMonth(day, now) ? 'الشهر' : monthName(day)}: ${formatMoney(sumCash(cash.month(day)))} ريال</p>
       <div class="list">${cashLines(today)}</div>
     </div>`;
-  drawTotal({
-    money: true,
-    label: past ? `تحصيل ${weekday(past)}` : 'تحصيل اليوم',
-    text: formatMoney(sumCash(today)),
-    unit: 'ريال',
-    count: today.length ? `عمليات: ${today.length}` : 'لا يوجد بعد',
-  });
+  drawCash(past ? `تحصيل ${weekday(past)}` : 'تحصيل اليوم', formatMoney(sumCash(today)),
+    today.length ? `عمليات: ${today.length}` : 'لا يوجد بعد');
   bindEntryHero();
   const input = $('#money');
   const refresh = () => {
@@ -402,7 +399,7 @@ function reportScreen() {
       ${hasData && state.details ? details(list, money, t) : ''}
     </div>`;
 
-  drawTotal({ label: 'المجموع الكلي', text: t.text, unit: 'كرتون', count: t });
+  drawScene(t, true);
   screen.querySelectorAll('[data-month]').forEach((b) => {
     b.onclick = () => { state.byMonth = Boolean(b.dataset.month); render(); };
   });
