@@ -106,11 +106,12 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .glass:disabled { opacity: .4; }
 .field {
   flex: 1; min-width: 0; height: 60px; border-radius: 22px; text-align: center; font-size: 30px; font-weight: 900;
-  background: linear-gradient(#0b0b10, #1b1b24); border: 1px solid rgba(255, 255, 255, .25); outline: none;
+  background: linear-gradient(#150f28, #221940); border: 2px solid #8b5cf6;
+  box-shadow: 0 0 14px rgba(123, 63, 242, .4); outline: none;
   -webkit-user-select: text; user-select: text;
 }
-.field:focus { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet); }
-.field::placeholder { color: #9a95aa; font-size: 23px; font-weight: 600; }
+.field:focus { border-color: #b59bff; box-shadow: 0 0 20px rgba(123, 63, 242, .75); }
+.field::placeholder { color: #e2d8ff; opacity: 1; font-size: 23px; font-weight: 700; }
 #count::placeholder { font-size: clamp(17px, 5.4vw, 21px); }
 .money { position: relative; }
 .money .field { width: 100%; height: 72px; font-size: 34px; border-radius: 26px; }
@@ -122,6 +123,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   background: linear-gradient(#9463ff, #5a22d0); border: 1px solid rgba(255, 255, 255, .4); box-shadow: 0 6px 24px rgba(90, 34, 208, .75);
 }
 .glow:active { filter: brightness(1.15); transform: translateY(2px); }
+/* قبل كتابة الرقم: لون أهدى والكلام واضح، والضغط يفتح خانة الكتابة */
+.glow.wait { background: linear-gradient(#4a3797, #382873); border-color: rgba(181, 155, 255, .55); box-shadow: none; }
 .glow:disabled { opacity: .45; box-shadow: none; }
 .glow.green { background: linear-gradient(#22b365, #0e7a42); box-shadow: 0 6px 24px rgba(14, 122, 66, .75); }
 .glow svg { width: 24px; height: 24px; }

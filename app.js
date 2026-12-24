@@ -192,7 +192,7 @@ function sellScreen() {
     const n = Number(state.count);
     if (input.value !== state.count) input.value = state.count;
     $('#add').textContent = n ? `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}` : 'إضافة';
-    $('#add').disabled = !n;
+    $('#add').classList.toggle('wait', !n);
     $('[data-step="-1"]').disabled = !n;
   };
   refresh();
@@ -218,7 +218,7 @@ function sellScreen() {
   });
   $('#add').onclick = () => {
     const quantity = Number(state.count);
-    if (!quantity) return;
+    if (!quantity) { input.focus(); return; }
     if (!save(() => sales.add({ size: state.size, unit: state.unit, quantity, time: past ? timeOn(past) : new Date() }))) return;
     // الخانة ترجع فاضية، فلا تُضاف كمية لم تُكتب.
     state.count = '';
@@ -250,13 +250,14 @@ function cashScreen() {
     input.value = state.money;
     $('.money span').hidden = !state.money;
     $('#add').textContent = amount ? `إضافة ${formatMoney(amount)} ريال` : 'إضافة تحصيل';
-    $('#add').disabled = !amount;
+    $('#add').classList.toggle('wait', !amount);
   };
   refresh();
   input.oninput = () => { state.money = cleanMoney(input.value, state.money); refresh(); };
   $('#add').onclick = () => {
     const halalas = parseMoney(state.money);
-    if (!halalas || !save(() => cash.add({ halalas, time: past ? timeOn(past) : new Date() }))) return;
+    if (!halalas) { input.focus(); return; }
+    if (!save(() => cash.add({ halalas, time: past ? timeOn(past) : new Date() }))) return;
     state.money = '';
     render();
   };
