@@ -297,7 +297,7 @@ function sellScreen() {
   };
   screen.querySelectorAll('[data-step]').forEach((b) => {
     b.onclick = () => {
-      const n = Math.min(9999, Math.max(0, Number(state.count) + Number(b.dataset.step)));
+      const n = Math.min(999999, Math.max(0, Number(state.count) + Number(b.dataset.step)));
       state.count = n ? String(n) : '';
       refresh();
     };

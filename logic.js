@@ -84,7 +84,7 @@ export const englishDigits = (text) =>
   text.replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x660)
     .replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x6f0);
 
-export const cleanCount = (text) => englishDigits(text).replace(/\D/g, '').slice(0, 4);
+export const cleanCount = (text) => englishDigits(text).replace(/\D/g, '').slice(0, 6);
 
 export function cleanMoney(text, previous) {
   const t = englishDigits(text).replace(/٫/g, '.').replace(/،/g, ',').replace(/[^\d.,]/g, '');
