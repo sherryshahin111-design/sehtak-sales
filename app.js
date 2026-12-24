@@ -21,7 +21,7 @@ const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const state = {
-  tab: 'sell', unit: 'carton', size: 'quarter', count: '', money: '',
+  tab: 'sell', unit: null, size: null, count: '', money: '',
   byMonth: false, date: new Date(), details: false,
   pastDay: null, // يوم فات يجري التسجيل عليه، والوضع العادي null = اليوم
 };
@@ -29,20 +29,19 @@ const shown = {}; // آخر رقم ظهر في كل شاشة، لحركة الع
 
 // ---- أجزاء مشتركة ----
 
-function hero(hello, question, value) {
+function hero(question, value) {
   return `<header class="hero">
     <div class="bar"><img src="img/logo.png" alt="صحتك"><div class="pill">${dayName(new Date())}</div></div>
-    <p class="hello">${hello}</p><h1>${question}</h1>${value}</header>`;
+    <h1>${question}</h1>${value}</header>`;
 }
 
 /** رأس التسجيل والتحصيل: التاريخ فيه زر لاختيار يوم فات. */
-function entryHero(hello, question, value) {
-  const now = new Date();
+function entryHero(question, value) {
   const past = state.pastDay;
+  const day = dayName(past || new Date());
   return `<header class="hero ${past ? 'past' : ''}">
-    <div class="bar"><img src="img/logo.png" alt="صحتك"><button class="pill" id="day" aria-label="اختيار يوم فات، المختار ${dayName(past || now)}">${dayName(past || now)}${ICON.down}</button></div>
-    ${past ? `<button class="back" id="today">${ICON.right}رجوع للنهارده</button><h1>بتسجل على يوم ${dayName(past)}</h1>`
-    : `<p class="hello">${hello}</p><h1>${question}</h1>`}${value}</header>`;
+    <div class="bar"><img src="img/logo.png" alt="صحتك"><button class="pill" id="day" aria-label="اختيار يوم فات، المختار ${day}">${day}${ICON.down}</button></div>
+    ${past ? `<div class="back-row"><h1>بتسجل على ${day}</h1><button class="back" id="today">رجوع للنهارده</button></div>` : `<h1>${question}</h1>`}${value}</header>`;
 }
 
 function bindEntryHero() {
@@ -123,6 +122,12 @@ function animateValue() {
 const salesBar = (key, title, t) =>
   valueBar(key, title, t.empty ? 'لا يوجد بعد' : t.words, t.value, formatNumber, 'كرتون');
 
+/** كارت شاشة التسجيل: اليوم والإجمالي جنب بعض. */
+function sellSummary(day, today, until) {
+  const part = (title, t) => `<section><small>${title}</small><p><strong>${t.text}</strong> كرتون</p><b>${t.empty ? 'لا يوجد بعد' : t.words}</b></section>`;
+  return `<div class="value two" data-key="sell" data-amount="${today.value}"><div>${part(`بعت ${day}`, today)}${part(`الإجمالي حتى ${day}`, until)}</div></div>`;
+}
+
 const cashLines = (list) => list.map((c, i) => `<div class="line"><b>${formatMoney(c.halalas)} ريال</b>
   <time>${timeText(c.time)}</time><button class="del" data-cash="${i}" aria-label="حذف التحصيل">${ICON.bin}</button></div>`)
   .reverse().join('');
@@ -175,17 +180,16 @@ function sellScreen() {
   const until = totals(sales.month(on).filter((s) => s.time < end));
   const tile = (kind, id, label) => {
     const on = state[kind] === id;
-    return `<button class="tile ${on ? '' : 'dim'}" data-${kind}="${id}" aria-pressed="${on}"
+    return `<button class="tile ${on || !state[kind] ? '' : 'dim'}" data-${kind}="${id}" aria-pressed="${on}"
       style="background-image:url(img/tile_${id}.jpg)">${on ? ICON.tick : ''}<span>${label}</span></button>`;
   };
-  screen.innerHTML = `${entryHero('أهلًا بيك 👋', 'بعت إيه النهارده؟',
-    salesBar('sell', past ? `بعت ${weekday(past)}` : 'بعت اليوم', totals(today)))}
+  const sizes = state.unit ? UNITS[state.unit].sizes : Object.keys(SIZES);
+  screen.innerHTML = `${entryHero('بعت إيه النهارده؟', sellSummary(past ? weekday(past) : 'اليوم', totals(today), until))}
     <div class="body">
-      <div class="net"><div><b>إجمالي المبيعات حتى ${past ? weekday(past) : 'اليوم'}</b>
-        <small>${until.empty ? 'لا يوجد بيع من أول الشهر' : `${until.cartons && until.packs ? '' : 'من أول الشهر: '}${until.words}`}</small></div>
-        <span><strong>${until.text}</strong> كرتون</span></div>
+      <p class="step" id="unit-step">اختار النوع</p>
       <div class="row">${Object.keys(UNITS).map((u) => tile('unit', u, UNITS[u].one)).join('')}</div>
-      <div class="row">${UNITS[state.unit].sizes.map((s) => tile('size', s, SIZES[s])).join('')}</div>
+      <p class="step" id="size-step">اختار الحجم</p>
+      <div class="row">${sizes.map((s) => tile('size', s, SIZES[s])).join('')}</div>
       <div class="stepper"><button class="glass" data-step="1" aria-label="زيادة">+</button>
         <input class="field" id="count" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="اكتب العدد" aria-label="العدد">
         <button class="glass" data-step="-1" aria-label="إنقاص">−</button></div>
@@ -198,13 +202,21 @@ function sellScreen() {
   const refresh = () => {
     const n = Number(state.count);
     if (input.value !== state.count) input.value = state.count;
-    $('#add').textContent = n ? `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}` : 'إضافة';
-    $('#add').classList.toggle('wait', !n);
+    const missing = !state.unit ? 'اختار النوع' : !state.size ? 'اختار الحجم' : '';
+    $('#add').textContent = !n ? 'إضافة' : missing || `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}`;
+    $('#add').classList.toggle('wait', !n || Boolean(missing));
+    // بعد كتابة العدد ينبّهك للخطوة الناقصة.
+    $('#unit-step').classList.toggle('need', Boolean(n) && !state.unit);
+    $('#size-step').classList.toggle('need', Boolean(n) && Boolean(state.unit) && !state.size);
     $('[data-step="-1"]').disabled = !n;
   };
   refresh();
   input.oninput = () => { state.count = cleanCount(input.value); input.value = state.count; refresh(); };
-  input.onfocus = () => setTimeout(() => input.setSelectionRange(0, 9), 0);
+  // تحديد الرقم القديم لتكتب فوقه، إلا لو بدأت الكتابة فعلاً.
+  input.onfocus = () => {
+    const before = input.value;
+    setTimeout(() => { if (input.value === before) input.setSelectionRange(0, 9); }, 0);
+  };
   screen.querySelectorAll('[data-step]').forEach((b) => {
     b.onclick = () => {
       const n = Math.min(9999, Math.max(0, Number(state.count) + Number(b.dataset.step)));
@@ -215,8 +227,7 @@ function sellScreen() {
   screen.querySelectorAll('[data-unit]').forEach((b) => {
     b.onclick = () => {
       state.unit = b.dataset.unit;
-      const { sizes } = UNITS[state.unit];
-      if (!sizes.includes(state.size)) [state.size] = sizes;
+      if (!UNITS[state.unit].sizes.includes(state.size)) state.size = null;
       render();
     };
   });
@@ -225,6 +236,8 @@ function sellScreen() {
   });
   $('#add').onclick = () => {
     const quantity = Number(state.count);
+    if (!state.unit) { notice('اختار النوع: كرتون أو شدة'); return; }
+    if (!state.size) { notice('اختار الحجم'); return; }
     if (!quantity) { input.focus(); return; }
     if (!save(() => sales.add({ size: state.size, unit: state.unit, quantity, time: past ? timeOn(past) : new Date() }))) return;
     // الخانة ترجع فاضية، فلا تُضاف كمية لم تُكتب.
@@ -241,7 +254,7 @@ function cashScreen() {
   const now = new Date();
   const day = past || now;
   const today = cash.day(day);
-  screen.innerHTML = `${entryHero('التحصيل', 'حصّلت كام النهارده؟',
+  screen.innerHTML = `${entryHero('حصّلت كام النهارده؟',
     valueBar('cash', past ? `تحصيل ${weekday(past)}` : 'تحصيل اليوم', today.length ? `عمليات: ${today.length}` : 'لا يوجد بعد', sumCash(today), formatMoney, 'ريال'))}
     <div class="body">
       <div class="money"><input class="field" id="money" inputmode="decimal" enterkeyhint="done" autocomplete="off"
@@ -294,7 +307,7 @@ function reportScreen() {
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const hint = current ? (byMonth ? 'هذا الشهر' : 'اليوم') : !byMonth && sameDay(date, yesterday) ? 'أمس' : '';
 
-  screen.innerHTML = `${hero('مبيعاتي', byMonth ? 'بعت كام الشهر ده؟' : 'بعت كام اليوم ده؟', salesBar('report', 'المجموع', t))}
+  screen.innerHTML = `${hero(byMonth ? 'بعت كام الشهر ده؟' : 'بعت كام اليوم ده؟', salesBar('report', 'المجموع', t))}
     <div class="body">
       <div class="switch"><button data-month="" aria-pressed="${!byMonth}">يوم</button><button data-month="1" aria-pressed="${byMonth}">شهر</button></div>
       <div class="period"><button class="glass" id="prev" aria-label="السابق" ${move(-1) < firstMonth() ? 'disabled' : ''}>${ICON.right}</button>
@@ -472,7 +485,15 @@ function checkNewDay() {
 }
 let leftAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { leftAt = Date.now(); return; }
+  if (document.hidden) {
+    leftAt = Date.now();
+    // كل فتحة تبدأ بدون اختيار، إلا لو العدد مكتوب ولم يُضف بعد.
+    if (!state.count && (state.unit || state.size)) {
+      Object.assign(state, { unit: null, size: null });
+      if (state.tab === 'sell') render();
+    }
+    return;
+  }
   checkNewDay();
   // لو طال الغياب يرجع التسجيل لليوم الحالي حتى لا يُنسى على يوم فات.
   if (state.pastDay && Date.now() - leftAt > 5 * 60000) { state.pastDay = null; render(); }
