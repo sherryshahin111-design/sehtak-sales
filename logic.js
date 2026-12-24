@@ -8,24 +8,22 @@ export const UNITS = {
 };
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو',
-  'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
 export const sameDay = (a, b) => a.toDateString() === b.toDateString();
 export const sameMonth = (a, b) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-export const dayName = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+/** "الخميس 24/12" */
+export const dayName = (d) => `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`;
 export const weekday = (d) => DAYS[d.getDay()];
-export const isoDay = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** وقت العملية: اليوم المختار بساعة التسجيل الحالية. */
 export function timeOn(day) {
   const now = new Date();
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(),
     now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
 }
-export const fullDay = (d) => `${dayName(d)} ${d.getFullYear()}`;
-export const monthName = (d) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+export const fullDay = (d) => `${dayName(d)}/${d.getFullYear()}`;
+/** "شهر 12/2026" */
+export const monthName = (d) => `شهر ${d.getMonth() + 1}/${d.getFullYear()}`;
 export const timeText = (d) =>
   `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'ص' : 'م'}`;
 

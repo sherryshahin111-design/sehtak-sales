@@ -31,7 +31,7 @@ export async function drawReport(byMonth, date) {
   const status = statusText(hasSales, hasCash, byMonth);
   // الارتفاع حسب المحتوى: كارت الاسم والتاريخ، ثم سطر الحالة لو فيه نقص.
   const cardTop = 124;
-  const cardH = (name ? 2 : 1) * 52 + 8;
+  const cardH = (name ? 2 : 1) * 66 + 8;
   const statusTop = cardTop + cardH + 10;
   const shift = (status ? statusTop + 42 : cardTop + cardH) + 28 - 184;
   const H = 668 + shift;
@@ -95,18 +95,66 @@ export async function drawReport(byMonth, date) {
   text(byMonth ? 'تقرير شهري' : 'تقرير يومي', W - 18 - lw - 16, 68, 30, { weight: 900, align: 'right' });
   c.shadowBlur = 0;
 
-  // كارت أبيض: أوضح مكان في الصورة للاسم والتاريخ.
-  box(18, cardTop, W - 36, cardH, 18, '#fff', '#fff', 1);
-  const info = (label, value, y) => {
-    text(label, W - 34, y, 15, { color: '#6a6280', align: 'right' });
-    text(value, W - 102, y, 23, { weight: 900, color: '#1a1030', align: 'right', max: W - 136 });
+  // كارت الاسم والتاريخ: تدرج بنفسجي إلى أزرق صحتك، بإطار منوّر وموج خفيف.
+  const cw = W - 36;
+  c.save();
+  g = c.createLinearGradient(W - 18, 0, 18, 0);
+  g.addColorStop(0, '#b59bff');
+  g.addColorStop(0.5, '#ff7ea8');
+  g.addColorStop(1, '#5cc8ff');
+  c.shadowColor = 'rgba(123,63,242,.75)';
+  c.shadowBlur = 26;
+  c.fillStyle = g;
+  c.beginPath();
+  c.roundRect(18, cardTop, cw, cardH, 24);
+  c.fill();
+  c.shadowBlur = 0;
+  c.beginPath();
+  c.roundRect(20, cardTop + 2, cw - 4, cardH - 4, 22);
+  c.clip();
+  g = c.createLinearGradient(W - 18, cardTop, 18, cardTop + cardH);
+  g.addColorStop(0, '#6d2ee6');
+  g.addColorStop(0.55, '#42209e');
+  g.addColorStop(1, '#0a5c8c');
+  c.fillStyle = g;
+  c.fillRect(18, cardTop, cw, cardH);
+  const wave = (base, height, color) => {
+    c.beginPath();
+    c.moveTo(18, base);
+    c.bezierCurveTo(18 + cw * 0.3, base - height, 18 + cw * 0.45, base + height, 18 + cw * 0.7, base);
+    c.quadraticCurveTo(18 + cw * 0.86, base - height * 0.7, 18 + cw, base);
+    c.lineTo(18 + cw, cardTop + cardH);
+    c.lineTo(18, cardTop + cardH);
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  };
+  wave(cardTop + cardH - 34, 26, 'rgba(92,200,255,.20)');
+  wave(cardTop + cardH - 18, -18, 'rgba(181,155,255,.22)');
+  c.restore();
+  const info = (path, label, value, y, color) => {
+    c.beginPath();
+    c.arc(W - 52, y, 20, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,255,255,.18)';
+    c.fill();
+    c.save();
+    c.translate(W - 64, y - 12);
+    c.strokeStyle = '#fff';
+    c.lineWidth = 2;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.stroke(new Path2D(path));
+    c.restore();
+    text(label, W - 84, y - 17, 14, { color: '#e3d8ff', align: 'right' });
+    text(value, W - 84, y + 9, 27, { weight: 900, color, align: 'right', max: W - 84 - 36 });
   };
   if (name) {
-    info('المندوب', name, cardTop + 30);
-    c.fillStyle = '#e4e0ee';
-    c.fillRect(34, cardTop + cardH / 2 - 0.5, W - 68, 1);
+    info('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.500-5.500s6.700 1.900 7.500 5.500', 'المندوب', name, cardTop + 38, '#fff');
+    c.fillStyle = 'rgba(255,255,255,.2)';
+    c.fillRect(36, cardTop + cardH / 2 - 0.5, W - 120, 1);
   }
-  info(byMonth ? 'الشهر' : 'التاريخ', byMonth ? monthName(date) : fullDay(date), cardTop + cardH - 30);
+  info('M5 6h14v14H5zM5 10.500h14M9 3.500v4M15 3.500v4', byMonth ? 'الشهر' : 'التاريخ',
+    byMonth ? monthName(date) : fullDay(date), cardTop + cardH - 36, '#ffe08a');
 
   if (status) {
     box(18, statusTop, W - 36, 42, 14, 'rgba(255,200,87,.16)', '#ffc857', 1.5);
@@ -178,7 +226,7 @@ export async function drawReport(byMonth, date) {
   const money = (v) => (v ? [formatMoney(v), 'ريال', ''] : ['لا يوجد تحصيل']);
   pair(514, 86, ['تحصيل اليوم', ...money(dayCash)], money(monthCash), GREEN);
   const now = new Date();
-  text(`تطبيق مبيعات صحتك | ${dayName(now)} ${timeText(now)}`, W / 2, 634, 13, { weight: 500, color: '#bdb8cc' });
+  text(`تطبيق مبيعات صحتك | ${dayName(now)} | ${timeText(now)}`, W / 2, 634, 13, { weight: 500, color: '#bdb8cc' });
 
   const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
   const stamp = `${date.getFullYear()}-${date.getMonth() + 1}${byMonth ? '' : `-${date.getDate()}`}`;
