@@ -41,7 +41,7 @@ button:disabled { cursor: default; }
 }
 .pill { position: relative; }
 .pill svg { width: 18px; margin-left: -4px; }
-.pill input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; }
+button.pill::after { content: ""; position: absolute; inset: -8px -6px; }
 .past .pill { border-color: #ffc857; }
 .past h1 { color: #ffc857; font-size: clamp(18px, 5.6vw, 23px); }
 .back {
@@ -152,7 +152,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .period .glass svg { width: 22px; }
 .period .when { position: relative; text-align: center; font-size: 19px; font-weight: 800; min-height: 48px; display: grid; align-content: center; }
 .period .when small { display: block; color: var(--soft); font-size: 14px; }
-.period .when input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .link { color: var(--soft); font-size: 17px; font-weight: 700; min-height: 48px; width: 100%; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
 .card h2, h2 { font-size: 17px; }
@@ -203,6 +202,18 @@ dialog .acts { display: flex; gap: 10px; margin-top: 20px; }
 dialog .acts button { flex: 1; min-height: 48px; border-radius: 24px; font-size: 17px; font-weight: 800; color: var(--soft); }
 dialog .acts .ok { background: var(--violet); color: #fff; }
 dialog .acts .bad { background: #c62828; color: #fff; }
+
+dialog.cal { padding: 18px 14px 6px; text-align: center; }
+.cal .months { display: flex; align-items: center; justify-content: space-between; font-size: 19px; }
+.cal .months button { width: 48px; height: 48px; display: grid; place-items: center; color: var(--soft); }
+.cal .months button:disabled { opacity: .25; }
+.cal .months svg { width: 26px; }
+.cal .days { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal .days i { font-style: normal; font-size: 14px; color: var(--muted); height: 30px; }
+.cal .days button { height: 44px; border-radius: 22px; font-size: 18px; font-weight: 700; }
+.cal .days button:disabled { opacity: .28; }
+.cal .days .now { box-shadow: inset 0 0 0 1.5px var(--soft); }
+.cal .days .on, .cal .days button:active { background: var(--violet); box-shadow: none; }
 
 /* معاينة التقرير */
 #sheet { position: fixed; inset: 0; z-index: 4; background: var(--night); display: flex; flex-direction: column; padding: calc(8px + var(--top)) 16px calc(12px + var(--bottom)); }

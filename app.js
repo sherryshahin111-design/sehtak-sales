@@ -1,6 +1,6 @@
 import {
   SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, firstMonth, formatMoney, formatNumber,
-  isoDay, monthName, parseMoney, repName, sales, sameDay, sameMonth, sumCash, summaryText, timeOn, timeText, totals, weekday,
+  monthName, parseMoney, repName, sales, sameDay, sameMonth, sumCash, summaryText, timeOn, timeText, totals, weekday,
 } from './logic.js';
 import { drawReport } from './report.js';
 
@@ -39,34 +39,57 @@ function hero(hello, question, value) {
 function entryHero(hello, question, value) {
   const now = new Date();
   const past = state.pastDay;
-  const first = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
   return `<header class="hero ${past ? 'past' : ''}">
-    <div class="bar"><img src="img/logo.png" alt="صحتك"><div class="pill">${dayName(past || now)}${ICON.down}
-      <input type="date" id="day" aria-label="اختيار يوم فات" value="${isoDay(past || now)}" min="${isoDay(first)}" max="${isoDay(now)}"></div></div>
+    <div class="bar"><img src="img/logo.png" alt="صحتك"><button class="pill" id="day" aria-label="اختيار يوم فات، المختار ${dayName(past || now)}">${dayName(past || now)}${ICON.down}</button></div>
     ${past ? `<button class="back" id="today">${ICON.right}رجوع للنهارده</button><h1>بتسجل على يوم ${dayName(past)}</h1>`
     : `<p class="hello">${hello}</p><h1>${question}</h1>`}${value}</header>`;
 }
 
 function bindEntryHero() {
   const setDay = (day) => { state.pastDay = day && !sameDay(day, new Date()) ? day : null; render(); };
-  onDayPicked($('#day'), setDay);
+  $('#day').onclick = async () => {
+    const now = new Date();
+    const first = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+    const day = await pickDay(state.pastDay || now, first);
+    if (day) setDay(day);
+  };
   if ($('#today')) $('#today').onclick = () => setDay(null);
 }
 
-/** الآيفون يرسل change أثناء تحريك عجلة الشهر، فننتظر حتى يستقر الاختيار. */
-function onDayPicked(input, apply) {
-  let timer;
-  const before = input.value;
-  const done = () => {
-    clearTimeout(timer);
-    if (!input.isConnected || !input.value || input.value === before) return;
-    const [y, m, d] = input.value.split('-').map(Number);
-    const day = new Date(y, m - 1, d);
-    if (y > 2000 && day <= new Date()) apply(day);
-  };
-  input.onchange = () => { clearTimeout(timer); timer = setTimeout(done, IPHONE ? 1200 : 0); };
-  input.onblur = done;
-  input.onclick = () => { try { input.showPicker?.(); } catch { /* يفتح وحده */ } };
+/** تقويم داخل التطبيق: الضغط على اليوم يختاره فوراً بدون زر تأكيد. */
+function pickDay(selected, first) {
+  const box = $('#dialog');
+  const now = new Date();
+  let month = new Date(selected.getFullYear(), selected.getMonth(), 1);
+  const go = (step) => new Date(month.getFullYear(), month.getMonth() + step, 1);
+  return new Promise((done) => {
+    let chosen = null;
+    const draw = () => {
+      const [y, m] = [month.getFullYear(), month.getMonth()];
+      const blanks = (month.getDay() + 1) % 7; // الأسبوع يبدأ السبت
+      const days = Array.from({ length: new Date(y, m + 1, 0).getDate() }, (_, i) => new Date(y, m, i + 1));
+      box.innerHTML = `<h2>اختار اليوم</h2>
+        <div class="months"><button id="before" aria-label="الشهر السابق" ${month <= first ? 'disabled' : ''}>${ICON.right}</button>
+          <b>${monthName(month)}</b>
+          <button id="after" aria-label="الشهر التالي" ${sameMonth(month, now) ? 'disabled' : ''}>${ICON.left}</button></div>
+        <div class="days">${['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'].map((d) => `<i>${d}</i>`).join('')}${'<span></span>'.repeat(blanks)}
+          ${days.map((d) => `<button data-pick="${d.getDate()}" aria-label="${dayName(d)}" ${d > now || d < first ? 'disabled' : ''}
+            class="${sameDay(d, selected) ? 'on' : ''} ${sameDay(d, now) ? 'now' : ''}">${d.getDate()}</button>`).join('')}</div>
+        <button class="link" id="close">إلغاء</button>`;
+      $('#before').onclick = () => { month = go(-1); draw(); };
+      $('#after').onclick = () => { month = go(1); draw(); };
+      $('#close').onclick = () => box.close();
+      box.querySelectorAll('[data-pick]').forEach((b) => {
+        b.onclick = () => { chosen = new Date(y, m, Number(b.dataset.pick)); box.close(); };
+      });
+    };
+    box.className = 'cal';
+    box.onclick = (e) => { if (e.target === box) box.close(); };
+    box.onclose = () => { box.className = ''; box.onclick = null; box.innerHTML = ''; done(chosen); };
+    draw();
+    box.showModal();
+    $('.on', box)?.focus();
+  });
 }
 
 function valueBar(key, title, note, amount, format, unit) {
@@ -270,8 +293,7 @@ function reportScreen() {
     <div class="body">
       <div class="switch"><button data-month="" aria-pressed="${!byMonth}">يوم</button><button data-month="1" aria-pressed="${byMonth}">شهر</button></div>
       <div class="period"><button class="glass" id="prev" aria-label="السابق" ${move(-1) < firstMonth() ? 'disabled' : ''}>${ICON.right}</button>
-        <div class="when">${hint ? `<small>${hint}</small>` : ''}${byMonth ? monthName(date) : dayName(date)}
-          ${byMonth ? '' : `<input type="date" aria-label="اختيار اليوم" value="${isoDay(date)}" min="${isoDay(firstMonth())}" max="${isoDay(now)}">`}</div>
+        <${byMonth ? 'div' : 'button'} class="when">${hint ? `<small>${hint}</small>` : ''}${byMonth ? monthName(date) : dayName(date)}</${byMonth ? 'div' : 'button'}>
         <button class="glass" id="next" aria-label="التالي" ${current ? 'disabled' : ''}>${ICON.left}</button></div>
       <div class="row">${Object.keys(SIZES).map((s) => `<div class="tile tall" style="background-image:url(img/tile_${s}.jpg)">
         <span>${SIZES[s]}<small>${totals(list, s).words}</small></span></div>`).join('')}</div>
@@ -286,8 +308,12 @@ function reportScreen() {
   });
   $('#prev').onclick = () => { state.date = move(-1); render(); };
   $('#next').onclick = () => { state.date = move(1); render(); };
-  const picker = $('.when input');
-  if (picker) onDayPicked(picker, (day) => { state.date = day; render(); });
+  if (!byMonth) {
+    $('.when').onclick = async () => {
+      const day = await pickDay(date, firstMonth());
+      if (day) { state.date = day; render(); }
+    };
+  }
   $('#send').onclick = () => openReport();
   if (!hasData) return;
   $('#more').onclick = () => { state.details = !state.details; render(); };
