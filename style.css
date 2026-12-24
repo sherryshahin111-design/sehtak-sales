@@ -158,7 +158,15 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .period .glass svg { width: 22px; }
 .period .when { position: relative; text-align: center; font-size: 19px; font-weight: 800; min-height: 48px; display: grid; align-content: center; }
 .period .when small { display: block; color: var(--soft); font-size: 14px; }
-.link { color: var(--soft); font-size: 17px; font-weight: 700; min-height: 48px; width: 100%; }
+.link { color: var(--soft); font-size: 17px; font-weight: 700; min-height: 48px; width: 100%; white-space: nowrap; }
+.link svg { display: inline-block; width: 20px; height: 20px; margin-left: 6px; vertical-align: -4px; }
+.row .link { font-size: clamp(14px, 4.2vw, 16px); }
+.undo.old { color: var(--soft); }
+.safe { display: flex; align-items: center; gap: 14px; flex: none; margin: 10px auto 16px !important; padding: 16px; border-radius: 18px; background: #1e1d28; border: 1px solid rgba(255, 200, 87, .5); font-size: 16px; line-height: 1.5; font-weight: 700; }
+.safe svg { flex: none; width: 34px; color: #ffc857; }
+.safe.done { border-color: rgba(79, 227, 154, .5); }
+.safe.done svg { color: #4fe39a; }
+#sheet .safe ~ .glow { flex: none; margin-bottom: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
 .card h2, h2 { font-size: 17px; }
 .share { display: flex; height: 8px; gap: 2px; margin: 10px 0; border-radius: 4px; overflow: hidden; }

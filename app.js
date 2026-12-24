@@ -1,5 +1,6 @@
 import {
-  SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, firstMonth, formatMoney,
+  backupTime, decodeBackup, encodeBackup, isBlank, restoreBackup,
+  SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, firstMonth, formatMoney, fullDay,
   monthName, parseMoney, repName, sales, sameDay, sameMonth, sumCash, summaryText, timeOn, timeText, totals, weekday,
 } from './logic.js';
 import { drawReport } from './report.js';
@@ -15,6 +16,8 @@ const ICON = {
   right: icon('<path d="M9 5l7 7-7 7"/>'),
   down: icon('<path d="M7 10l5 5 5-5"/>'),
   left: icon('<path d="M15 5l-7 7 7 7"/>'),
+  safe: icon('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>'),
+  back: icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500M12 8v4.500l3 2"/>'),
 };
 
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -271,7 +274,9 @@ function sellScreen() {
       <button class="glow" id="add"></button>
       ${last ? `<div class="line"><span class="grow">آخر إضافة: ${countText(last.quantity, last.unit)} ${SIZES[last.size]}</span>
         <button class="undo" id="undo">تراجع</button></div>` : ''}
+      ${isBlank() ? '<div class="line"><span class="grow">كان عندك بيانات قبل كده؟</span><button class="undo old" id="old">رجّعها</button></div>' : ''}
     </div>`;
+  if ($('#old')) $('#old').onclick = pickBackup;
   drawScene(until);
   bindEntryHero();
   const input = $('#count');
@@ -395,7 +400,8 @@ function reportScreen() {
         <span>${SIZES[s]}<small>${totals(list, s).words.split(' + ').map((w) => `<i ${w.length > 10 ? 'class="long"' : ''}>${w}</i>`).join('')}</small></span></div>`).join('')}</div>
       <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(sumCash(money))} ريال</b></div>
       <button class="glow green" id="send">${ICON.send}إرسال للمشرف</button>
-      ${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
+      <div class="row">${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
+        <button class="link" id="backup">${ICON.safe}نسخة احتياطية</button></div>
       ${hasData && state.details ? details(list, money, t) : ''}
     </div>`;
 
@@ -412,6 +418,7 @@ function reportScreen() {
     };
   }
   $('#send').onclick = () => openReport();
+  $('#backup').onclick = openBackup;
   if (!hasData) return;
   $('#more').onclick = () => { state.details = !state.details; render(); };
   if (!state.details) return;
@@ -481,6 +488,70 @@ function details(list, money, t) {
 }
 
 // ---- تقرير المشرف ----
+
+// ---- النسخة الاحتياطية ----
+
+/** يختار ملف النسخة، ويعرض ما فيه، ثم يرجّع الناقص بعد الموافقة. */
+function pickBackup() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.txt,.json,text/plain,application/json';
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    const backup = file.size < 2e7 ? decodeBackup(await file.text()) : null;
+    const times = backup ? [...backup.sales, ...backup.cash].map((x) => x.time).sort((a, b) => a - b) : [];
+    if (!times.length) { notice('الملف ده مش نسخة من مبيعات صحتك'); return; }
+    const yes = await ask(`<h2>نرجّع البيانات دي؟</h2><p>عمليات بيع: ${backup.sales.length}<br>عمليات تحصيل: ${backup.cash.length}<br>
+      من ${fullDay(times[0])}<br>لحد ${fullDay(times.at(-1))}</p><p>واللي عندك دلوقتي هيفضل زي ما هو.</p>
+      <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">رجّعها</button></div>`);
+    if (!yes) return;
+    let added = 0;
+    if (!save(() => { added = restoreBackup(backup); })) { render(); return; }
+    closeSheet();
+    render();
+    notice(added ? `رجعت بياناتك: ${added} عملية` : 'كل البيانات دي موجودة عندك بالفعل');
+  };
+  input.click();
+}
+
+function closeSheet() {
+  $('#sheet').hidden = true;
+  document.body.style.overflow = '';
+}
+
+function openBackup() {
+  const sheet = $('#sheet');
+  const saved = backupTime.get();
+  sheet.innerHTML = `<header><button aria-label="رجوع">${ICON.right}</button>نسخة احتياطية</header>
+    <div class="safe ${saved ? 'done' : ''}">${ICON.safe}<span>${saved ? `آخر نسخة بعتها: ${dayName(saved)}<br>الساعة ${timeText(saved)}` : 'لسه ماعملتش نسخة من بياناتك'}</span></div>
+    ${isBlank() ? '' : `<button class="glow green" id="keep">${ICON.send}احفظ نسخة</button>`}
+    <button class="glow" id="bring">${ICON.back}رجّع بياناتي من نسخة</button>
+    <p class="hint">ابعتها لنفسك على واتساب، أو اختار «حفظ في الملفات».<br>اعملها كل أسبوع، وقبل ما تمسح التطبيق أو تغيّر الجوال.</p>`;
+  sheet.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('header button', sheet).onclick = closeSheet;
+  $('#bring').onclick = pickBackup;
+  if (!$('#keep')) return;
+  $('#keep').onclick = async () => {
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const file = new File([encodeBackup()], `sehtak-backup-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.txt`, { type: 'text/plain' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+      else {
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') notice('لم تُحفظ النسخة، حاول مرة أخرى');
+      return;
+    }
+    backupTime.mark();
+    openBackup();
+  };
+}
 
 async function openReport() {
   const sheet = $('#sheet');

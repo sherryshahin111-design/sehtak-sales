@@ -106,6 +106,9 @@ function write(key, rows) {
   else localStorage.removeItem(key);
 }
 
+const savedMonths = (prefix) => Object.keys(localStorage)
+  .map((key) => key.match(`^${prefix}(\\d{6})$`)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+
 function box(prefix, parse, format) {
   const months = new Map();
   const load = (id) => {
@@ -137,10 +140,37 @@ function box(prefix, parse, format) {
       months.set(id, load(id).filter((x) => !sameDay(x.time, d)));
       save(id);
     },
+    rows: () => savedMonths(prefix).flatMap((id) => load(id).map(format)),
+    parse: (rows) => rows.map((row) => parse(String(row).split(','))).filter(Boolean),
+    /** يضيف الناقص فقط، والموجود لا يتكرر ولا يُمس. يعيد عدد ما أُضيف. */
+    merge(items) {
+      let added = 0;
+      const byMonth = new Map();
+      items.forEach((x) => { const id = monthId(x.time); byMonth.set(id, [...(byMonth.get(id) || []), x]); });
+      byMonth.forEach((rows, id) => {
+        const old = load(id);
+        // نفس السطر قد يتكرر فعلاً، فنقارن العدد وليس الوجود فقط.
+        const have = new Map();
+        old.forEach((x) => have.set(format(x), (have.get(format(x)) || 0) + 1));
+        const missing = rows.filter((x) => {
+          const n = have.get(format(x)) || 0;
+          if (n) have.set(format(x), n - 1);
+          return !n;
+        });
+        if (!missing.length) return;
+        months.set(id, [...old, ...missing].sort((a, b) => a.time - b.time));
+        try { save(id); } catch (e) { months.set(id, old); throw e; }
+        added += missing.length;
+      });
+      return added;
+    },
   };
 }
 
-const validTime = (text) => (Number(text) > 0 ? new Date(Number(text)) : null);
+const validTime = (text) => {
+  const t = new Date(Number(text));
+  return Number(text) > 0 && !Number.isNaN(t.getTime()) ? t : null;
+};
 
 export const sales = box(
   'sales_',
@@ -204,4 +234,35 @@ export function summaryText(byMonth, date) {
   ];
   lines.push('', money ? `*التحصيل: ${formatMoney(money)} ريال*` : '*التحصيل: لا يوجد*');
   return lines.join('\n');
+}
+
+// ---- النسخة الاحتياطية: ملف نصي واحد يفتح في الأندرويد والآيفون ----
+
+const APP = 'sehtak-sales';
+
+export const isBlank = () => !savedMonths('sales_').length && !savedMonths('cash_').length;
+
+export const backupTime = {
+  get: () => validTime(localStorage.getItem('backup_time')),
+  mark: () => { try { localStorage.setItem('backup_time', Date.now()); } catch { /* الذاكرة ممتلئة */ } },
+};
+
+export const encodeBackup = () => JSON.stringify({
+  app: APP, version: 1, rep: repName.get(), supervisor_name: '', supervisor_phone: '',
+  sales: sales.rows(), cash: cash.rows(),
+});
+
+/** null لو الملف ليس نسخة من التطبيق. */
+export function decodeBackup(text) {
+  try {
+    const data = JSON.parse(text);
+    if (data?.app !== APP) return null;
+    return { sales: sales.parse(data.sales || []), cash: cash.parse(data.cash || []), rep: String(data.rep || '') };
+  } catch { return null; }
+}
+
+/** يرجّع الناقص فقط، ولا يغيّر اسماً مكتوباً بالفعل. */
+export function restoreBackup(backup) {
+  if (backup.rep && !repName.get()) repName.set(backup.rep);
+  return sales.merge(backup.sales) + cash.merge(backup.cash);
 }
