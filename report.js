@@ -38,12 +38,11 @@ export async function drawReport(byMonth, date) {
   // أقسام التقرير وارتفاعاتها، ومسافة واحدة بينها.
   const INFO = 104;
   const first = INFO + 76 + (status ? 34 : 0) + 14;
-  const totalH = m.packs ? 148 : 122;
   const sizesH = sold.length ? 42 + sold.length * 34 : 0;
   let H = first;
   const place = (h) => { const y = H; H += h ? h + 12 : 0; return y; };
   const yToday = place(byMonth ? 0 : 122);
-  const yTotal = place(totalH);
+  const yTotal = place(122);
   const ySizes = place(sizesH);
   const yCash = place(122);
   H += 36;
@@ -182,11 +181,10 @@ export async function drawReport(byMonth, date) {
   // كم كرتون وكم شدة من أول الشهر حتى يوم التقرير، ثم الصافي بالكرتون.
   const mo = date.getMonth() + 1;
   const range = date.getDate() === 1 ? `1/${mo}` : `من 1/${mo} إلى ${date.getDate()}/${mo}`;
-  section(yTotal, totalH, byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', byMonth ? '' : range);
+  section(yTotal, 122, byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', byMonth ? '' : range);
   columns(yTotal + 77, m.empty ? [none('لا يوجد بيع')] : [
     units('carton', m.cartons), units('pack', m.packs), figure(m.text, 'الصافي بالكرتون', GOLD),
   ]);
-  if (m.packs) text('كل شدتين = كرتون', W / 2, yTotal + 127, 12.5, { weight: 500, color: SOFT });
 
   // الأحجام المباعة فقط، حتى لا تظهر صفوف أصفار.
   if (sold.length) {
