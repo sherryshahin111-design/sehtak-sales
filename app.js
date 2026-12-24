@@ -544,6 +544,18 @@ function render() {
   animateValue();
 }
 
+// الضغط في مكان فاضي من شاشة التسجيل يشيل علامات الصح.
+// ولو لوحة المفاتيح مفتوحة فالضغطة تقفلها فقط، والاختيار يفضل.
+let wasTyping = false;
+screen.addEventListener('pointerdown', () => { wasTyping = document.activeElement?.id === 'count'; });
+screen.addEventListener('click', (event) => {
+  if (state.tab !== 'sell' || event.target.closest('button, input')) return;
+  if (wasTyping) { document.activeElement?.blur(); return; }
+  if (!state.unit && !state.size) return;
+  state.unit = state.size = null;
+  render();
+});
+
 navSpace = innerHeight - $('#nav').getBoundingClientRect().top;
 // عند تدوير الجوال أو تغيّر المقاس، وليس أثناء الكتابة.
 addEventListener('resize', () => {
