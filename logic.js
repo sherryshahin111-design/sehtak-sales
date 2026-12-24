@@ -63,8 +63,10 @@ export function formatMoney(halalas) {
   return rest ? `${whole}.${String(rest).padStart(2, '0')}` : whole;
 }
 
+/** الفاصلة قبل 3 أرقام للآلاف (1,250) ، وقبل أقل من ذلك عشرية (12,5). */
 export function parseMoney(text) {
-  const m = /^(\d*)(?:\.(\d{0,2}))?$/.exec(text);
+  const plain = text.replace(/^(\d+),(\d{3})(?=\.|$)/, '$1$2').replace(',', '.');
+  const m = /^(\d*)(?:\.(\d{0,2}))?$/.exec(plain);
   return m ? Number(m[1] || 0) * 100 + Number((m[2] || '').padEnd(2, '0')) : 0;
 }
 
@@ -78,8 +80,8 @@ export const englishDigits = (text) =>
 export const cleanCount = (text) => englishDigits(text).replace(/\D/g, '').slice(0, 4);
 
 export function cleanMoney(text, previous) {
-  const t = englishDigits(text).replace(/[,٫]/g, '.').replace(/[^\d.]/g, '');
-  return /^\d{0,7}(\.\d{0,2})?$/.test(t) ? t : previous;
+  const t = englishDigits(text).replace(/٫/g, '.').replace(/،/g, ',').replace(/[^\d.,]/g, '');
+  return /^\d{0,7}([.,]\d{0,2})?$/.test(t) || /^\d{1,4},\d{3}(\.\d{0,2})?$/.test(t) ? t : previous;
 }
 
 // ---- الحفظ على الجوال: كل شهر في خانة مستقلة ----

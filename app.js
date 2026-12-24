@@ -103,6 +103,10 @@ function removeWithUndo(store, item, text) {
 
 // ---- شاشة التسجيل ----
 
+// بعد إضافة 10 يرجع العدد إلى 1، فالضغطة المكررة بالغلط كانت تضيف 1 زيادة.
+let lastAdd = { at: 0, quantity: 0 };
+const repeatedTap = () => lastAdd.quantity > 1 && Date.now() - lastAdd.at < 800;
+
 function sellScreen() {
   const today = sales.day(new Date());
   const last = today.at(-1);
@@ -152,8 +156,9 @@ function sellScreen() {
   });
   $('#add').onclick = () => {
     const quantity = Number(state.count);
-    if (!quantity) return;
+    if (!quantity || repeatedTap()) return;
     if (!save(() => sales.add({ size: state.size, unit: state.unit, quantity, time: new Date() }))) return;
+    lastAdd = { at: Date.now(), quantity };
     state.count = '1';
     render();
   };
@@ -270,7 +275,7 @@ function reportScreen() {
   if ($('#clear')) {
     $('#clear').onclick = async () => {
       const yes = await ask(`<h2>تصفير هذا اليوم؟</h2><p>ستُحذف كل عمليات بيع ${dayName(date)} (${list.length})
-        بإجمالي ${t.text} كرتون، وتُخصم من إجمالي الشهر. لا يمكن التراجع عن هذه الخطوة.</p>
+        بإجمالي ${t.text} كرتون، وتُخصم من إجمالي الشهر. التحصيل لا يُحذف. لا يمكن التراجع عن هذه الخطوة.</p>
         <div class="acts"><button value="">إلغاء</button><button class="bad" value="ok">نعم، صفّر</button></div>`);
       if (!yes) return;
       sales.clearDay(date);
@@ -294,11 +299,13 @@ function details(list, money, t) {
   parts.push('<button class="outline" id="copy">نسخ الملخص</button>');
   if (state.byMonth) {
     const days = new Map();
-    for (const s of list) days.set(s.time.getDate(), [...(days.get(s.time.getDate()) || []), s]);
-    if (days.size) {
-      parts.push(`<h2>أيام الشهر</h2><div class="list">${[...days].sort((a, b) => b[0] - a[0])
-        .map(([d, l]) => `<button class="line day" data-day="${d}">${dayName(l[0].time)}<b>${totals(l).text} كرتون</b></button>`).join('')}</div>`);
-    }
+    const day = (x) => days.get(x.time.getDate())
+      || days.set(x.time.getDate(), { time: x.time, sales: [], cash: [] }).get(x.time.getDate());
+    for (const x of list) day(x).sales.push(x);
+    for (const x of money) day(x).cash.push(x);
+    parts.push(`<h2>أيام الشهر</h2><div class="list">${[...days].sort((a, b) => b[0] - a[0])
+      .map(([d, x]) => `<button class="line day" data-day="${d}">${dayName(x.time)}<b>${totals(x.sales).text} كرتون
+        ${x.cash.length ? `<small>${formatMoney(sumCash(x.cash))} ريال</small>` : ''}</b></button>`).join('')}</div>`);
     return parts.join('');
   }
   if (money.length) parts.push(`<h2>التحصيل (${money.length})</h2><div class="list">${cashLines(money)}</div>`);
@@ -345,7 +352,8 @@ async function openReport() {
     const input = $('#rep');
     input.value = repName.get();
     $('#no').onclick = () => $('#dialog').close('');
-    if (await wait && save(() => repName.set(input.value))) await draw();
+    if (!(await wait) || !save(() => repName.set(input.value))) return;
+    try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
   };
   $('#share').onclick = async () => {
     try {
@@ -384,13 +392,15 @@ document.querySelectorAll('#nav button').forEach((b) => {
   };
 });
 
-// يوم جديد بدأ والتطبيق مفتوح في الخلفية: يبدأ العدّ من صفر.
+// يوم جديد بدأ والتطبيق مفتوح: يبدأ العدّ من صفر.
 let openedOn = new Date();
-document.addEventListener('visibilitychange', () => {
+function checkNewDay() {
   if (document.hidden || sameDay(openedOn, new Date())) return;
   openedOn = new Date();
   render();
-});
+}
+document.addEventListener('visibilitychange', checkNewDay);
+setInterval(checkNewDay, 20000);
 
 /** على الآيفون يجب التثبيت أولاً: بيانات Safari لا تنتقل للتطبيق المثبّت. */
 function installGuide() {

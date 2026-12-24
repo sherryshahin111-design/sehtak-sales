@@ -162,7 +162,8 @@ tr:last-child td { background: #2a2145; font-weight: 800; }
 .head button { color: var(--danger); font-weight: 700; min-height: 44px; }
 .outline { min-height: 52px; border-radius: 26px; border: 1px solid rgba(255, 255, 255, .4); font-size: 17px; font-weight: 700; color: var(--soft); width: 100%; }
 .day { width: 100%; font-size: 17px; font-weight: 700; }
-.day b { color: var(--soft); margin: 0 auto 0 0; }
+.day b { color: var(--soft); margin: 0 auto 0 0; text-align: left; }
+.day small { display: block; color: var(--green); font-size: 14px; }
 
 /* الشريط السفلي */
 #nav {
