@@ -21,7 +21,7 @@ const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent)
   || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const state = {
-  tab: 'sell', unit: 'carton', size: 'quarter', count: '1', money: '',
+  tab: 'sell', unit: 'carton', size: 'quarter', count: '', money: '',
   byMonth: false, date: new Date(), details: false,
   pastDay: null, // يوم فات يجري التسجيل عليه، والوضع العادي null = اليوم
 };
@@ -165,10 +165,6 @@ function removeWithUndo(store, item, text) {
 
 // ---- شاشة التسجيل ----
 
-// بعد إضافة 10 يرجع العدد إلى 1، فالضغطة المكررة بالغلط كانت تضيف 1 زيادة.
-let lastAdd = { at: 0, quantity: 0 };
-const repeatedTap = (quantity) => quantity === 1 && lastAdd.quantity > 1 && Date.now() - lastAdd.at < 800;
-
 function sellScreen() {
   const past = state.pastDay;
   const today = sales.day(past || new Date());
@@ -184,7 +180,7 @@ function sellScreen() {
       <div class="row">${Object.keys(UNITS).map((u) => tile('unit', u, UNITS[u].one)).join('')}</div>
       <div class="row">${UNITS[state.unit].sizes.map((s) => tile('size', s, SIZES[s])).join('')}</div>
       <div class="stepper"><button class="glass" data-step="1" aria-label="زيادة">+</button>
-        <input class="field" id="count" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" aria-label="العدد">
+        <input class="field" id="count" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="اكتب العدد" aria-label="العدد">
         <button class="glass" data-step="-1" aria-label="إنقاص">−</button></div>
       <button class="glow" id="add"></button>
       ${last ? `<div class="line"><span class="grow">آخر إضافة: ${countText(last.quantity, last.unit)} ${SIZES[last.size]}</span>
@@ -195,16 +191,17 @@ function sellScreen() {
   const refresh = () => {
     const n = Number(state.count);
     if (input.value !== state.count) input.value = state.count;
-    $('#add').textContent = n ? `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}` : 'اكتب العدد';
+    $('#add').textContent = n ? `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}` : 'إضافة';
     $('#add').disabled = !n;
-    $('[data-step="-1"]').disabled = n <= 1;
+    $('[data-step="-1"]').disabled = !n;
   };
   refresh();
   input.oninput = () => { state.count = cleanCount(input.value); input.value = state.count; refresh(); };
   input.onfocus = () => setTimeout(() => input.setSelectionRange(0, 9), 0);
   screen.querySelectorAll('[data-step]').forEach((b) => {
     b.onclick = () => {
-      state.count = String(Math.min(9999, Math.max(1, Number(state.count) + Number(b.dataset.step))));
+      const n = Math.min(9999, Math.max(0, Number(state.count) + Number(b.dataset.step)));
+      state.count = n ? String(n) : '';
       refresh();
     };
   });
@@ -221,10 +218,10 @@ function sellScreen() {
   });
   $('#add').onclick = () => {
     const quantity = Number(state.count);
-    if (!quantity || repeatedTap(quantity)) return;
+    if (!quantity) return;
     if (!save(() => sales.add({ size: state.size, unit: state.unit, quantity, time: past ? timeOn(past) : new Date() }))) return;
-    lastAdd = { at: Date.now(), quantity };
-    state.count = '1';
+    // الخانة ترجع فاضية، فلا تُضاف كمية لم تُكتب.
+    state.count = '';
     render();
   };
   if (last) $('#undo').onclick = () => { sales.remove(last); render(); };
