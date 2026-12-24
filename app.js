@@ -105,7 +105,7 @@ function removeWithUndo(store, item, text) {
 
 // بعد إضافة 10 يرجع العدد إلى 1، فالضغطة المكررة بالغلط كانت تضيف 1 زيادة.
 let lastAdd = { at: 0, quantity: 0 };
-const repeatedTap = () => lastAdd.quantity > 1 && Date.now() - lastAdd.at < 800;
+const repeatedTap = (quantity) => quantity === 1 && lastAdd.quantity > 1 && Date.now() - lastAdd.at < 800;
 
 function sellScreen() {
   const today = sales.day(new Date());
@@ -156,7 +156,7 @@ function sellScreen() {
   });
   $('#add').onclick = () => {
     const quantity = Number(state.count);
-    if (!quantity || repeatedTap()) return;
+    if (!quantity || repeatedTap(quantity)) return;
     if (!save(() => sales.add({ size: state.size, unit: state.unit, quantity, time: new Date() }))) return;
     lastAdd = { at: Date.now(), quantity };
     state.count = '1';
