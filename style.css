@@ -79,16 +79,33 @@ h1 { margin-top: auto; padding-top: 12px; font-size: clamp(23px, 7vw, 28px); lin
 .row { display: flex; gap: 12px; }
 .row > * { flex: 1; min-width: 0; }
 
-/* كارت التسجيل: اليوم أبيض والإجمالي ذهبي */
-.value.two { height: 104px; }
-.value.two > div { padding: 0; gap: 0; }
-.value.two section { flex: 1; min-width: 0; padding: 0 6px; text-align: center; }
-.value.two section + section { border-right: 1px solid rgba(255, 255, 255, .13); }
-.value.two small { display: block; font-size: clamp(12.5px, 3.8vw, 14.5px); color: #cfc8e6; white-space: nowrap; }
-.value.two p { font-size: 15px; font-weight: 700; white-space: nowrap; line-height: 1.25; }
-.value.two strong { font-size: clamp(27px, 9vw, 35px); font-weight: 900; font-variant-numeric: tabular-nums; }
-.value.two b { display: block; font-size: clamp(12px, 3.7vw, 14.5px); font-weight: 600; color: #ddd8ea; white-space: nowrap; }
-.value.two section + section p { color: #ffdf8f; }
+/* مشهد شاشة التسجيل */
+@font-face { font-family: Readex; font-weight: 700; src: url(img/readex-700.woff2) format("woff2"); }
+@font-face { font-family: Num; font-weight: 800; src: url(img/num-800.woff2) format("woff2"); }
+.scene {
+  padding-top: var(--top); overflow: hidden; overflow: clip visible; min-height: calc(167px + var(--top));
+  background:
+    linear-gradient(rgba(3, 24, 34, .72), rgba(3, 24, 34, .5) 16%, rgba(3, 24, 34, 0) 44%, rgba(8, 8, 13, 0) 72%, var(--night) 99%),
+    linear-gradient(270deg, rgba(4, 16, 22, .72), rgba(4, 16, 22, 0) 62%),
+    url(img/scene_bg.webp) center / cover no-repeat;
+}
+.art svg { overflow: visible; stroke: none; }
+.art path, .art circle[stroke] { fill: none; stroke-linecap: round; }
+.art text { font: 700 12px Readex, sans-serif; text-anchor: middle; direction: rtl; }
+.art .logo { filter: drop-shadow(0 1px 3px rgba(0, 40, 60, .55)); }
+.art .num { font: 800 20px Num, sans-serif; direction: ltr; text-shadow: 0 1.5px 1.5px rgba(5, 10, 60, .6); }
+
+/* التاريخ أعلى الصفحة فوق الدايرة */
+.scene { position: relative; }
+.scene .pill { position: absolute; top: calc(4px + var(--top)); height: 33px; padding: 0 12px; background: linear-gradient(#2a2440, #1a1629); border-color: rgba(181, 155, 255, .55); white-space: nowrap; }
+.scene.past .pill { border-color: #ffc857; color: #ffc857; }
+
+.body.sell { padding-top: 12px; }
+.day-row { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; height: 22px; margin-bottom: -6px; }
+.day-row .step { margin: 0 4px; white-space: nowrap; }
+.day-row.past .step { color: #ffc857; margin-left: 0; }
+.day-row .back { position: relative; min-height: 32px; margin: 0; padding: 0 11px; font-size: 13.5px; white-space: nowrap; }
+.day-row .back::after { content: ""; position: absolute; inset: -8px -4px; }
 
 /* خطوات الاختيار */
 .step { font-size: 15px; font-weight: 700; color: var(--muted); margin: 4px 4px -6px; transition: color .2s; }
@@ -265,22 +282,29 @@ dialog.cal { padding: 18px 14px 6px; text-align: center; }
   .pill { height: 34px; }
   h1 { font-size: 23px; margin-bottom: 8px; padding-top: 8px; }
   .value { height: 66px; }
-  .value.two { height: 90px; }
   .value .big strong { font-size: 32px; }
   .step { font-size: 14px; margin: 2px 4px -5px; }
   .body { padding-top: 12px; gap: 9px; }
   .body .row { gap: 9px; }
-  .tile:not(.tall) { height: 82px; }
+  .tile:not(.tall) { height: 74px; }
   .glass, .field { height: 52px; }
   .glow { min-height: 54px; }
+  .sell .line { min-height: 46px; padding-block: 0; }
 }
 @media (max-height: 700px) {
   .hero { min-height: calc(140px + var(--top)); }
-  .value.two { height: 80px; }
   .step { font-size: 13px; }
   .tile:not(.tall) { height: 66px; }
   .tile span { font-size: 19px; }
   .money .field { height: 60px; }
 }
 /* أصغر الشاشات: زر الإضافة أهم من العناوين */
-@media (max-height: 600px) { .step { display: none; } }
+@media (max-height: 600px) {
+  .step { display: none; }
+  .scene .pill { height: 30px; top: calc(2px + var(--top)); }
+  .day-row { margin-bottom: 0; }
+  .day-row .step { display: block; }
+  .sell { gap: 7px; }
+  .sell .tile:not(.tall) { height: 58px; }
+  .sell .glow { min-height: 50px; }
+}

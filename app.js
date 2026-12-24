@@ -35,7 +35,7 @@ function hero(question, value) {
     <h1>${question}</h1>${value}</header>`;
 }
 
-/** رأس التسجيل والتحصيل: التاريخ فيه زر لاختيار يوم فات. */
+/** رأس التحصيل: التاريخ فيه زر لاختيار يوم فات. */
 function entryHero(question, value) {
   const past = state.pastDay;
   const day = dayName(past || new Date());
@@ -103,6 +103,7 @@ function valueBar(key, title, note, amount, format, unit) {
 /** عند تغيّر الرقم يعدّ صعوداً ويتحرك الموج مرة واحدة. */
 function animateValue() {
   const bar = $('.value');
+  if (!bar) return;
   const { key, amount } = bar.dataset;
   const to = Number(amount);
   const from = shown[key];
@@ -122,11 +123,85 @@ function animateValue() {
 const salesBar = (key, title, t) =>
   valueBar(key, title, t.empty ? 'لا يوجد بعد' : t.words, t.value, formatNumber, 'كرتون');
 
-/** كارت شاشة التسجيل: اليوم والإجمالي جنب بعض. */
-function sellSummary(day, today, until) {
-  const part = (title, t) => `<section><small>${title}</small><p><strong>${t.text}</strong> كرتون</p><b>${t.empty ? 'لا يوجد بعد' : t.words}</b></section>`;
-  return `<div class="value two" data-key="sell" data-amount="${today.value}"><div>${part(`بعت ${day}`, today)}${part(`الإجمالي حتى ${day}`, until)}</div></div>`;
+// عرض كل رقم ذهبي مجسم، بارتفاع 240.
+const GOLD = { 0: 137, 1: 105, 2: 123, 3: 126, 4: 137, 5: 132, 6: 135, 7: 121, 8: 139, 9: 135, '.': 60 };
+const SCENE = 253; // ارتفاع المشهد لعرض 360
+
+/** قوس من الدايرة، والبداية من فوق. a و b من 0 إلى 1. */
+function arc(cx, cy, r, a, b, stroke, width, more = '') {
+  if (b - a >= 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" stroke="${stroke}" stroke-width="${width}" ${more}/>`;
+  const at = (t) => `${(cx + r * Math.sin(2 * Math.PI * t)).toFixed(2)} ${(cy - r * Math.cos(2 * Math.PI * t)).toFixed(2)}`;
+  const to = Math.max(b, a + 0.004);
+  return `<path d="M${at(a)}A${r} ${r} 0 ${to - a > 0.5 ? 1 : 0} 1 ${at(to)}" stroke="${stroke}" stroke-width="${width}" ${more}/>`;
 }
+
+/** الدايرة: الصافي في النص، والأزرق نصيب الكراتين، والبنفسجي نصيب الشدات. */
+function ring(t) {
+  const [cx, cy, r] = [270, 121, 59];
+  const gap = 0.028;
+  const share = t.empty ? 0 : t.cartons / t.value;
+  const seen = Math.min(0.93, Math.max(0.07, share)); // النصيب الصغير جداً يظل ظاهراً
+  const blue = ['#38bdff', '#07466f', 'url(#blue)'];
+  const violet = ['#b06bff', '#3f1785', 'url(#violet)'];
+  const parts = t.empty ? [[0, 1, ['#544d6e', '#1d1930', '#3d3754']]]
+    : share === 1 ? [[0, 1, blue]] : share === 0 ? [[0, 1, violet]]
+      : [[gap, seen - gap, blue], [seen + gap, 1 - gap, violet]];
+  const all = (dy, color, more) => parts.map(([a, b, c]) => arc(cx, cy + dy, r, a, b, c[color], 13, more)).join('');
+  // الرقم يصغر وحده كلما طال، فلا يلمس الدايرة.
+  const width = [...t.text].reduce((w, ch) => w + GOLD[ch] / 240 - 0.04, 0);
+  const h = Math.min(50, 89 / width);
+  let x = cx - (width * h) / 2;
+  const digits = [...t.text].map((ch) => {
+    const image = `<image href="img/gold_${ch === '.' ? 'd' : ch}.webp" x="${x - 0.145 * h}" y="${cy + 7 - h / 2}" width="${((GOLD[ch] + 60) * h) / 240}" height="${(270 * h) / 240}"/>`;
+    x += (GOLD[ch] / 240 - 0.04) * h;
+    return image;
+  }).join('');
+  return `<circle cx="${cx}" cy="${cy}" r="65.5" fill="#0e0b1e" fill-opacity=".95"/>
+    ${t.empty ? '' : all(0, 0, 'filter="url(#glow)" opacity=".85"')}${all(5, 1)}${all(0, 2)}
+    ${arc(cx, cy, r + 3.1, 0.03, 0.25, '#fff', 2.2, 'stroke-opacity=".7"')}
+    <text x="${cx}" y="${cy - 22}" font-size="11.8" fill="#fff">إجمالي مبيعاتي</text>${digits}
+    <text x="${cx}" y="${cy + 40}" font-size="14" fill="#ffdf8f">كرتون</text>`;
+}
+
+function gem(name, count, x) {
+  const size = Math.min(28, 60 / (String(count).length * 0.6));
+  return `<image href="img/gem_${name}.webp" x="${x - 14}" y="183" width="100" height="84"/>
+    <text class="num" x="${x + 36}" y="226" font-size="${size}" fill="#fff">${count}</text>`;
+}
+
+/** مشهد شاشة التسجيل: اللوجو والإزازة شمال، والتاريخ والدايرة والمربعين يمين. */
+function drawScene(t) {
+  const box = $('.scene');
+  const width = box.clientWidth;
+  // المشهد يأخذ المساحة الباقية، بشرط أن يظهر زر الإضافة وآخر إضافة كاملين.
+  const last = $('.line', screen) ? 0 : 55;
+  const room = tallest() - navSpace - parseFloat(getComputedStyle(box).paddingTop) - $('.body').offsetHeight - last - 4;
+  const k = Math.max(tallest() <= 600 ? 0.66 : 0.76, Math.min(width / 360, 1.25, room / SCENE));
+  // العمود اليمين على هامش الشاشة، والإزازة في منتصف الباقي.
+  const column = width - 16 - 345 * k;
+  const middle = (column + 195 * k) / 2;
+  const size = 0.84 * k;
+  const bottle = middle - 104 * size;
+  $('.art', box).innerHTML = `<svg width="${width}" height="${SCENE * k}" role="img" aria-label="إجمالي مبيعاتي ${t.text} كرتون: ${t.cartons} كرتون و ${t.packs} شدة">
+    <defs><linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="55" y2="187"><stop stop-color="#6fd3ff"/><stop offset="1" stop-color="#0c6fb8"/></linearGradient>
+      <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="55" y2="187"><stop stop-color="#cfa0ff"/><stop offset="1" stop-color="#5a27b8"/></linearGradient>
+      <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+    <image href="img/scene_bottle.webp" x="${bottle}" y="${SCENE * k - 367 * size}" width="${208 * size}" height="${370 * size}"/>
+    <image class="logo" href="img/logo.png" x="${middle - 22 * k}" y="0" width="${44 * k}" height="${45.6 * k}"/>
+    <g transform="translate(${column}) scale(${k})">${ring(t)}${gem('carton', t.cartons, 273)}${gem('pack', t.packs, 195)}</g></svg>`;
+  // التاريخ في منتصف الدايرة من فوق.
+  const day = $('.pill', box);
+  day.style.left = `${Math.min(column + 270 * k - day.offsetWidth / 2, width - 16 - day.offsetWidth)}px`;
+}
+
+// لوحة المفاتيح تصغّر الشاشة في بعض المتصفحات، فنحتفظ بالارتفاع الكامل.
+const full = { width: 0, height: 0 };
+function tallest() {
+  if (innerWidth !== full.width) Object.assign(full, { width: innerWidth, height: 0 });
+  full.height = Math.max(full.height, innerHeight);
+  return full.height;
+}
+let navSpace = 0;
 
 const cashLines = (list) => list.map((c, i) => `<div class="line"><b>${formatMoney(c.halalas)} ريال</b>
   <time>${timeText(c.time)}</time><button class="del" data-cash="${i}" aria-label="حذف التحصيل">${ICON.bin}</button></div>`)
@@ -172,21 +247,23 @@ function removeWithUndo(store, item, text) {
 
 function sellScreen() {
   const past = state.pastDay;
-  const today = sales.day(past || new Date());
-  const last = today.at(-1);
-  // من أول الشهر حتى نفس اليوم المفتوح.
   const on = past || new Date();
+  const last = sales.day(on).at(-1);
+  // من أول الشهر حتى نفس اليوم المفتوح.
   const end = new Date(on.getFullYear(), on.getMonth(), on.getDate() + 1);
   const until = totals(sales.month(on).filter((s) => s.time < end));
+  const day = dayName(on);
   const tile = (kind, id, label) => {
-    const on = state[kind] === id;
-    return `<button class="tile ${on || !state[kind] ? '' : 'dim'}" data-${kind}="${id}" aria-pressed="${on}"
-      style="background-image:url(img/tile_${id}.jpg)">${on ? ICON.tick : ''}<span>${label}</span></button>`;
+    const picked = state[kind] === id;
+    return `<button class="tile ${picked || !state[kind] ? '' : 'dim'}" data-${kind}="${id}" aria-pressed="${picked}"
+      style="background-image:url(img/tile_${id}.jpg)">${picked ? ICON.tick : ''}<span>${label}</span></button>`;
   };
   const sizes = state.unit ? UNITS[state.unit].sizes : Object.keys(SIZES);
-  screen.innerHTML = `${entryHero('بعت إيه النهارده؟', sellSummary(past ? weekday(past) : 'اليوم', totals(today), until))}
-    <div class="body">
-      <p class="step" id="unit-step">اختار النوع</p>
+  screen.innerHTML = `<header class="scene ${past ? 'past' : ''}"><div class="art"></div>
+      <button class="pill" id="day" aria-label="اختيار يوم فات، المختار ${day}">${day}${ICON.down}</button></header>
+    <div class="body sell">
+      <div class="day-row ${past ? 'past' : ''}"><p class="step" id="unit-step">${past ? 'بتسجل على يوم فات' : 'اختار النوع'}</p>
+        ${past ? '<button class="back" id="today">رجوع للنهارده</button>' : ''}</div>
       <div class="row">${Object.keys(UNITS).map((u) => tile('unit', u, UNITS[u].one)).join('')}</div>
       <p class="step" id="size-step">اختار الحجم</p>
       <div class="row">${sizes.map((s) => tile('size', s, SIZES[s])).join('')}</div>
@@ -197,6 +274,7 @@ function sellScreen() {
       ${last ? `<div class="line"><span class="grow">آخر إضافة: ${countText(last.quantity, last.unit)} ${SIZES[last.size]}</span>
         <button class="undo" id="undo">تراجع</button></div>` : ''}
     </div>`;
+  drawScene(until);
   bindEntryHero();
   const input = $('#count');
   const refresh = () => {
@@ -465,6 +543,12 @@ function render() {
   ({ sell: sellScreen, cash: cashScreen, report: reportScreen })[state.tab]();
   animateValue();
 }
+
+navSpace = innerHeight - $('#nav').getBoundingClientRect().top;
+// عند تدوير الجوال أو تغيّر المقاس، وليس أثناء الكتابة.
+addEventListener('resize', () => {
+  if (state.tab === 'sell' && document.activeElement?.id !== 'count') render();
+});
 
 document.querySelectorAll('#nav button').forEach((b) => {
   b.onclick = () => {
