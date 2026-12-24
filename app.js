@@ -488,6 +488,25 @@ function installGuide() {
   $('button', box).onclick = () => { box.hidden = true; };
 }
 
+// لوحة المفاتيح تغطي زر الإضافة، فنرفع الشاشة حتى يظهر كاملاً فوقها.
+const view = window.visualViewport;
+function showAddButton() {
+  const field = document.activeElement;
+  const typing = field?.matches?.('#count, #money');
+  const keyboard = typing ? innerHeight - view.height : 0;
+  screen.style.marginBottom = keyboard > 120 ? `${Math.round(keyboard)}px` : '';
+  if (keyboard <= 120) return;
+  const hidden = $('#add').getBoundingClientRect().bottom + 14 - (view.offsetTop + view.height);
+  if (hidden > 0) scrollBy(0, hidden);
+}
+if (view) {
+  view.addEventListener('resize', showAddButton);
+  // الانتقال بين الخانات واللوحة مفتوحة لا يغيّر المقاس، فننتظر تحريك المتصفح ثم نضبط.
+  document.addEventListener('focusin', () => setTimeout(showAddButton, 350));
+  document.addEventListener('focusout', () => setTimeout(showAddButton, 50));
+}
+addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 4), { passive: true });
+
 render();
 installGuide();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

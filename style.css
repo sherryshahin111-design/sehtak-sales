@@ -24,6 +24,13 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
 #screen { max-width: 480px; margin: 0 auto; padding-bottom: calc(104px + var(--bottom)); min-height: 100vh; }
 
+/* عند تحريك الشاشة: يغطي ما يمر خلف الساعة والبطارية */
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: calc(var(--top) + 10px); z-index: 4; pointer-events: none; opacity: 0;
+  background: linear-gradient(var(--night) 75%, transparent); transition: opacity .15s;
+}
+body.scrolled::before { opacity: 1; }
+
 /* الصورة العلوية */
 .hero {
   position: relative; padding: calc(12px + var(--top)) 16px 0; min-height: calc(236px + var(--top));
