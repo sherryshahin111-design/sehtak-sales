@@ -395,7 +395,7 @@ function reportScreen() {
         <${byMonth ? 'div' : 'button'} class="when">${hint ? `<small>${hint}</small>` : ''}${byMonth ? monthName(date) : dayName(date)}</${byMonth ? 'div' : 'button'}>
         <button class="glass" id="next" aria-label="التالي" ${current ? 'disabled' : ''}>${ICON.left}</button></div>
       <div class="row">${Object.keys(SIZES).map((s) => `<div class="tile tall" style="background-image:url(img/tile_${s}.jpg)">
-        <span>${SIZES[s]}<small>${totals(list, s).words}</small></span></div>`).join('')}</div>
+        <span>${SIZES[s]}<small>${totals(list, s).words.split(' + ').map((w) => `<i ${w.length > 10 ? 'class="long"' : ''}>${w}</i>`).join('')}</small></span></div>`).join('')}</div>
       <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(sumCash(money))} ريال</b></div>
       <button class="glow green" id="send">${ICON.send}إرسال للمشرف</button>
       ${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
