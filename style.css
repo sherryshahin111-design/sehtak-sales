@@ -39,6 +39,16 @@ button:disabled { cursor: default; }
   display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; border-radius: 20px;
   background: rgba(32, 32, 40, .7); border: 1px solid rgba(255, 255, 255, .2); font-size: 14px; font-weight: 700;
 }
+.pill { position: relative; }
+.pill svg { width: 18px; margin-left: -4px; }
+.pill input { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); opacity: 0; }
+.past .pill { border-color: #ffc857; }
+.past h1 { color: #ffc857; font-size: clamp(18px, 5.6vw, 23px); }
+.back {
+  margin: auto auto 2px 0; margin-inline: 0 auto; min-height: 40px; padding: 0 14px 0 16px; border-radius: 20px; background: rgba(32, 32, 40, .8);
+  display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 700;
+}
+.back svg { width: 18px; }
 .hello { margin-top: auto; padding-top: 14px; font-size: 17px; color: #e2ddf2; }
 h1 { font-size: clamp(23px, 7vw, 28px); line-height: 1.35; font-weight: 800; margin-bottom: 10px; text-shadow: 0 0 10px #000; white-space: nowrap; }
 .value {

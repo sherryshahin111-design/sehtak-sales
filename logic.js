@@ -15,6 +15,15 @@ export const sameDay = (a, b) => a.toDateString() === b.toDateString();
 export const sameMonth = (a, b) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 export const dayName = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+export const weekday = (d) => DAYS[d.getDay()];
+export const isoDay = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** وقت العملية: اليوم المختار بساعة التسجيل الحالية. */
+export function timeOn(day) {
+  const now = new Date();
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(),
+    now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+}
 export const fullDay = (d) => `${dayName(d)} ${d.getFullYear()}`;
 export const monthName = (d) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 export const timeText = (d) =>
