@@ -456,8 +456,8 @@ function installGuide() {
   const box = $('#install');
   box.innerHTML = `<div><img src="img/logo.png" alt="صحتك"><h1>ثبّت مبيعات صحتك</h1>
     <p>مرة واحدة بس، وبعدها تفتحه من الشاشة الرئيسية زي أي تطبيق ويشتغل من غير نت.</p>
-    <ol>${step('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>', 'افتح الرابط في <b>Safari</b>، ودوس زرار <b>المشاركة</b>')}
-      ${step('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>', 'اختار <b>إضافة إلى الشاشة الرئيسية</b>')}
+    <ol>${step('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>', 'من <b>Safari</b> دوس زرار <b>المشاركة</b>. لو مش ظاهر، دوس <b>•••</b> الأول')}
+      ${step('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>', 'انزل بالقايمة واختار <b>إضافة إلى الشاشة الرئيسية</b>')}
       ${step('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'دوس <b>إضافة</b>، وافتح التطبيق من الأيقونة')}</ol>
     <button class="link">تجربة سريعة بدون تثبيت</button></div>`;
   box.hidden = false;
