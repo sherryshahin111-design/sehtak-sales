@@ -215,7 +215,7 @@ dialog .acts .bad { background: #c62828; color: #fff; }
 #sheet .hint { text-align: center; color: var(--muted); font-size: 14px; padding-top: 10px; }
 
 /* شرح التثبيت */
-#install { position: fixed; inset: 0; z-index: 9; overflow: auto; padding: calc(28px + var(--top)) 24px calc(28px + var(--bottom)); background: linear-gradient(rgba(8, 8, 13, .55), var(--night) 300px), url(img/hero.jpg) left top / auto 330px no-repeat, var(--night); }
+#install { position: fixed; inset: 0; z-index: 9; overflow: auto; padding: calc(28px + var(--top)) 24px calc(28px + var(--bottom)); background: linear-gradient(rgba(8, 8, 13, .55), var(--night) 300px), url(img/hero.jpg) left top / max(100vw, 420px) auto no-repeat, var(--night); }
 #install > div { max-width: 420px; margin: 0 auto; }
 #install img { height: 92px; display: block; margin: 0 auto 20px; }
 #install h1 { text-align: center; white-space: normal; }
