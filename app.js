@@ -6,7 +6,9 @@ import {
 import { drawReport } from './report.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
-const screen = $('#screen');
+const frame = $('#screen');
+if (!$('.pane', frame)) frame.innerHTML = '<main class="pane"></main>';
+let screen = $('.pane', frame); // الشاشة المفتوحة، وأثناء السحب تكون الشاشة الجاية
 const icon = (path, attrs = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}>${path}</svg>`;
 const ICON = {
   tick: icon('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>', 'class="tick"'),
@@ -607,19 +609,23 @@ async function openReport() {
 
 // ---- التشغيل ----
 
-function render() {
+function markTab(tab) {
   document.querySelectorAll('#nav button').forEach((b) => {
-    if (b.dataset.tab === state.tab) b.setAttribute('aria-current', 'page');
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
+}
+
+function render() {
+  markTab(swipe && !swipe.go ? swipe.from : state.tab);
   ({ sell: sellScreen, cash: cashScreen, report: reportScreen })[state.tab]();
 }
 
 // الضغط في مكان فاضي من شاشة التسجيل يشيل علامات الصح.
 // ولو لوحة المفاتيح مفتوحة فالضغطة تقفلها فقط، والاختيار يفضل.
 let wasTyping = false;
-screen.addEventListener('pointerdown', () => { wasTyping = document.activeElement?.id === 'count'; });
-screen.addEventListener('click', (event) => {
+frame.addEventListener('pointerdown', () => { wasTyping = document.activeElement?.id === 'count'; });
+frame.addEventListener('click', (event) => {
   if (state.tab !== 'sell' || event.target.closest('button, input')) return;
   if (wasTyping) { document.activeElement?.blur(); return; }
   if (!state.unit && !state.size) return;
@@ -635,23 +641,128 @@ addEventListener('resize', () => {
 
 document.querySelectorAll('#nav button').forEach((b) => {
   b.onclick = () => {
-    state.tab = b.dataset.tab;
-    if (state.tab === 'report') Object.assign(state, { byMonth: false, date: new Date() });
+    settle();
+    openTab(b.dataset.tab);
     render();
     scrollTo(0, 0);
   };
 });
 
+/** مبيعاتي تفتح دائماً على اليوم، سواء بالزر أو بالسحب. */
+function openTab(tab) {
+  state.tab = tab;
+  if (tab === 'report') Object.assign(state, { byMonth: false, date: new Date() });
+}
+
+// ---- السحب يمين وشمال بين الشاشات ----
+// الشاشة القديمة تبقى في مكانها تحت الإصبع حتى ينتهي السحب، والجديدة تُرسم بجانبها.
+
+const TABS = ['sell', 'cash', 'report'];
+let touch = null; // إصبع نزل ولم يتحدد اتجاهه بعد
+let swipe = null; // سحب بدأ فعلاً
+
+const place = (x) => {
+  swipe.old.style.transform = `translate3d(${x}px,0,0)`;
+  swipe.next.style.transform = `translate3d(${x - swipe.way * swipe.width}px,0,0)`;
+};
+
+/** ينهي السحب فوراً: يثبت الشاشة المختارة ويشيل الثانية. */
+function settle() {
+  if (!swipe) return;
+  const { old, next, from, go, timer } = swipe;
+  clearTimeout(timer);
+  swipe = null;
+  screen = go ? next : old;
+  (go ? old : next).remove();
+  screen.removeAttribute('style');
+  screen.className = 'pane';
+  frame.classList.remove('swiping', 'gliding');
+  if (go) scrollTo(0, 0);
+  else state.tab = from;
+}
+
+function begin(way) {
+  const to = TABS[TABS.indexOf(state.tab) + way];
+  if (!to) return false;
+  document.activeElement?.blur?.();
+  const next = document.createElement('main');
+  next.className = 'pane next';
+  next.style.top = `${scrollY}px`;
+  swipe = { old: screen, next, from: state.tab, way, width: frame.clientWidth, go: false };
+  frame.classList.add('swiping');
+  frame.prepend(next);
+  screen = next;
+  openTab(to);
+  render();
+  place(0);
+  return true;
+}
+
+function release(go) {
+  swipe.go = go;
+  // الضغط أثناء الحركة يذهب للشاشة التي ستبقى.
+  (go ? swipe.old : swipe.next).style.pointerEvents = 'none';
+  frame.classList.add('gliding');
+  place(go ? swipe.way * swipe.width : 0);
+  markTab(go ? state.tab : swipe.from);
+  swipe.timer = setTimeout(settle, 270);
+}
+
+frame.addEventListener('touchstart', (event) => {
+  settle();
+  const { clientX: x, clientY: y } = event.touches[0];
+  touch = event.touches.length === 1 ? { x, y, x0: x, last: x, time: event.timeStamp, speed: 0 } : null;
+}, { passive: true });
+
+frame.addEventListener('touchmove', (event) => {
+  if (!touch) return;
+  const { clientX: x, clientY: y } = event.touches[0];
+  if (!swipe) {
+    const [dx, dy] = [x - touch.x, y - touch.y];
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    // سحب لأعلى وأسفل، أو أول شاشة وآخر شاشة: نتركه للمتصفح.
+    if (Math.abs(dx) < Math.abs(dy) * 1.2 || !event.cancelable || !begin(dx > 0 ? 1 : -1)) { touch = null; return; }
+    touch.x0 = x;
+  }
+  event.preventDefault();
+  const span = event.timeStamp - touch.time;
+  if (span > 0) touch.speed = (x - touch.last) / span;
+  Object.assign(touch, { last: x, time: event.timeStamp });
+  const moved = (x - touch.x0) * swipe.way;
+  place(swipe.way * Math.max(0, Math.min(swipe.width, moved)));
+  markTab(moved > swipe.width / 2 ? state.tab : swipe.from);
+}, { passive: false });
+
+const lift = (event) => {
+  if (swipe && touch) {
+    const moved = (touch.last - touch.x0) * swipe.way;
+    const speed = event.timeStamp - touch.time > 80 ? 0 : touch.speed * swipe.way;
+    release(event.type === 'touchend' && (speed > 0.3 || (speed > -0.3 && moved > swipe.width / 4)));
+  }
+  touch = null;
+};
+frame.addEventListener('touchend', lift);
+frame.addEventListener('touchcancel', lift);
+
+// صور الشاشات الأخرى جاهزة قبل أول سحبة.
+const ready = ['coins', 'total_cash', 'scene_bg', 'scene_bottle', 'gem_carton', 'gem_pack'].map((name) => {
+  const image = new Image();
+  image.src = `img/${name}.webp`;
+  return image;
+});
+ready.forEach((image) => image.decode?.().catch(() => {}));
+
 // يوم جديد بدأ والتطبيق مفتوح: يبدأ العدّ من صفر.
 let openedOn = new Date();
 function checkNewDay() {
-  if (document.hidden || sameDay(openedOn, new Date())) return;
+  if (document.hidden || swipe || sameDay(openedOn, new Date())) return;
   openedOn = new Date();
   state.pastDay = null;
   render();
 }
 let leftAt = 0;
 document.addEventListener('visibilitychange', () => {
+  settle();
   if (document.hidden) {
     leftAt = Date.now();
     // كل فتحة تبدأ بدون اختيار، إلا لو العدد مكتوب ولم يُضف بعد.
@@ -689,7 +800,7 @@ function showAddButton() {
   const field = document.activeElement;
   const typing = field?.matches?.('#count, #money');
   const keyboard = typing ? innerHeight - view.height : 0;
-  screen.style.marginBottom = keyboard > 120 ? `${Math.round(keyboard)}px` : '';
+  frame.style.marginBottom = keyboard > 120 ? `${Math.round(keyboard)}px` : '';
   if (keyboard <= 120) return;
   const hidden = $('#add').getBoundingClientRect().bottom + 14 - (view.offsetTop + view.height);
   if (hidden > 0) scrollBy(0, hidden);

@@ -22,7 +22,12 @@ button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; padding: 0; cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
-#screen { max-width: 480px; margin: 0 auto; padding-bottom: calc(104px + var(--bottom)); min-height: 100vh; }
+#screen { max-width: 480px; margin: 0 auto; padding-bottom: calc(104px + var(--bottom)); min-height: 100vh; position: relative; }
+#screen, #screen * { touch-action: pan-y pinch-zoom; }
+#screen.swiping { overflow: hidden; overflow: clip; }
+.swiping .pane { will-change: transform; }
+.pane.next { position: absolute; left: 0; width: 100%; }
+.gliding .pane { transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
 
 /* عند تحريك الشاشة: يغطي ما يمر خلف الساعة والبطارية */
 body::before {
