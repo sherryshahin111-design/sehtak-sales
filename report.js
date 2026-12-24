@@ -1,6 +1,6 @@
 // يرسم تقرير المشرف كصورة، بنفس محتوى نسخة الأندرويد.
 import {
-  SIZES, cash, dayName, formatMoney, fullDay, monthName, repName, sales, sumCash, timeText, totals,
+  SIZES, cash, dayName, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, timeText, totals,
 } from './logic.js';
 
 const FONT = '-apple-system, "SF Arabic", "Geeza Pro", system-ui, "Noto Sans Arabic", sans-serif';
@@ -25,7 +25,16 @@ export async function drawReport(byMonth, date) {
   const monthCash = sumCash(upTo(cash.month(date)));
   const dayCash = sumCash(cash.day(date));
 
-  const H = 668;
+  const name = repName.get();
+  const hasSales = (byMonth ? monthSales : daySales).length > 0;
+  const hasCash = (byMonth ? monthCash : dayCash) > 0;
+  const status = statusText(hasSales, hasCash, byMonth);
+  // الارتفاع حسب المحتوى: كارت الاسم والتاريخ، ثم سطر الحالة لو فيه نقص.
+  const cardTop = 124;
+  const cardH = (name ? 2 : 1) * 52 + 8;
+  const statusTop = cardTop + cardH + 10;
+  const shift = (status ? statusTop + 42 : cardTop + cardH) + 28 - 184;
+  const H = 668 + shift;
   const canvas = document.createElement('canvas');
   canvas.width = W * 3;
   canvas.height = H * 3;
@@ -80,16 +89,30 @@ export async function drawReport(byMonth, date) {
   c.restore();
   const lh = 78;
   const lw = (logo.width * lh) / logo.height;
-  c.drawImage(logo, W - 18 - lw, 44, lw, lh);
-  const tx = W - 18 - lw - 16;
-  const name = repName.get();
+  c.drawImage(logo, W - 18 - lw, 28, lw, lh);
   c.shadowColor = '#000';
   c.shadowBlur = 8;
-  const top = name ? 58 : 70;
-  text(byMonth ? 'تقرير شهري' : 'تقرير يومي', tx, top, 25, { weight: 900, align: 'right' });
-  text(byMonth ? monthName(date) : fullDay(date), tx, top + 30, 16, { align: 'right', max: tx - 20 });
-  if (name) text(`المندوب: ${name}`, tx, top + 55, 16, { weight: 500, align: 'right', max: tx - 20 });
+  text(byMonth ? 'تقرير شهري' : 'تقرير يومي', W - 18 - lw - 16, 68, 30, { weight: 900, align: 'right' });
   c.shadowBlur = 0;
+
+  // كارت أبيض: أوضح مكان في الصورة للاسم والتاريخ.
+  box(18, cardTop, W - 36, cardH, 18, '#fff', '#fff', 1);
+  const info = (label, value, y) => {
+    text(label, W - 34, y, 15, { color: '#6a6280', align: 'right' });
+    text(value, W - 102, y, 23, { weight: 900, color: '#1a1030', align: 'right', max: W - 136 });
+  };
+  if (name) {
+    info('المندوب', name, cardTop + 30);
+    c.fillStyle = '#e4e0ee';
+    c.fillRect(34, cardTop + cardH / 2 - 0.5, W - 68, 1);
+  }
+  info(byMonth ? 'الشهر' : 'التاريخ', byMonth ? monthName(date) : fullDay(date), cardTop + cardH - 30);
+
+  if (status) {
+    box(18, statusTop, W - 36, 42, 14, 'rgba(255,200,87,.16)', '#ffc857', 1.5);
+    text(status, W / 2, statusTop + 21, 17, { weight: 800, color: '#ffd98a', max: W - 60 });
+  }
+  c.translate(0, shift);
 
   const title = (value, y, rgb) => {
     c.beginPath();
@@ -98,10 +121,14 @@ export async function drawReport(byMonth, date) {
     c.fill();
     text(value, W - 34, y, 21, { weight: 900, color: `rgb(${rgb})`, align: 'right' });
   };
-  const panel = (x, y, w, h, head, value, unit, note, rgb, strong) => {
+  const panel = (x, y, w, h, [head, value, unit, note], rgb, strong) => {
     box(x, y, w, h, 20, `rgba(${rgb},${strong ? 0.2 : 0.07})`, `rgba(${rgb},${strong ? 0.9 : 0.35})`);
     const mid = x + w / 2;
     text(head, mid, y + 22, 15, { weight: 500, color: '#dad5e8' });
+    if (!unit) {
+      text(value, mid, y + (h + 26) / 2, 22, { weight: 800, color: '#ffd98a', max: w - 20 });
+      return;
+    }
     c.font = `700 15px ${FONT}`;
     const uw = c.measureText(unit).width;
     let size = 34;
@@ -118,18 +145,18 @@ export async function drawReport(byMonth, date) {
     if (note) text(note, mid, y + 84, 14, { weight: 500, max: w - 20 });
   };
   const pair = (y, h, day, month, rgb) => {
-    if (byMonth) panel(18, y, W - 36, h, 'إجمالي الشهر', ...month, rgb, true);
+    if (byMonth) panel(18, y, W - 36, h, ['إجمالي الشهر', ...month], rgb, true);
     else {
-      panel(206, y, 176, h, ...day, rgb, true);
-      panel(18, y, 176, h, 'إجمالي الشهر', ...month, rgb, false);
+      panel(206, y, 176, h, day, rgb, true);
+      panel(18, y, 176, h, ['إجمالي الشهر', ...month], rgb, false);
     }
   };
 
   title('المبيعات', 184, PURPLE);
   const d = totals(daySales);
   const m = totals(monthSales);
-  const note = (t) => (t.empty ? 'لا يوجد' : t.words);
-  pair(204, 104, ['مبيعات اليوم', d.text, 'كرتون', note(d)], [m.text, 'كرتون', note(m)], PURPLE);
+  const sold = (t) => (t.empty ? ['لا يوجد بيع'] : [t.text, 'كرتون', t.words]);
+  pair(204, 104, ['مبيعات اليوم', ...sold(d)], sold(m), PURPLE);
 
   // جدول الأحجام
   const ty = 322;
@@ -148,7 +175,8 @@ export async function drawReport(byMonth, date) {
   });
 
   title('التحصيل', 494, GREEN);
-  pair(514, 86, ['تحصيل اليوم', formatMoney(dayCash), 'ريال', ''], [formatMoney(monthCash), 'ريال', ''], GREEN);
+  const money = (v) => (v ? [formatMoney(v), 'ريال', ''] : ['لا يوجد تحصيل']);
+  pair(514, 86, ['تحصيل اليوم', ...money(dayCash)], money(monthCash), GREEN);
   const now = new Date();
   text(`تطبيق مبيعات صحتك | ${dayName(now)} ${timeText(now)}`, W / 2, 634, 13, { weight: 500, color: '#bdb8cc' });
 

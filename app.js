@@ -298,7 +298,7 @@ function reportScreen() {
       <div class="row">${Object.keys(SIZES).map((s) => `<div class="tile tall" style="background-image:url(img/tile_${s}.jpg)">
         <span>${SIZES[s]}<small>${totals(list, s).words}</small></span></div>`).join('')}</div>
       <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(sumCash(money))} ريال</b></div>
-      <button class="glow green" id="send" ${hasData ? '' : 'disabled'}>${ICON.send}إرسال للمشرف</button>
+      <button class="glow green" id="send">${ICON.send}إرسال للمشرف</button>
       ${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
       ${hasData && state.details ? details(list, money, t) : ''}
     </div>`;
@@ -369,8 +369,8 @@ function details(list, money, t) {
     for (const x of list) day(x).sales.push(x);
     for (const x of money) day(x).cash.push(x);
     parts.push(`<h2>أيام الشهر</h2><div class="list">${[...days].sort((a, b) => b[0] - a[0])
-      .map(([d, x]) => `<button class="line day" data-day="${d}">${dayName(x.time)}<b>${totals(x.sales).text} كرتون
-        ${x.cash.length ? `<small>${formatMoney(sumCash(x.cash))} ريال</small>` : ''}</b></button>`).join('')}</div>`);
+      .map(([d, x]) => `<button class="line day" data-day="${d}">${dayName(x.time)}<b>${x.sales.length ? `${totals(x.sales).text} كرتون` : 'لا يوجد بيع'}
+        <small>${x.cash.length ? `${formatMoney(sumCash(x.cash))} ريال` : 'لا يوجد تحصيل'}</small></b></button>`).join('')}</div>`);
     return parts.join('');
   }
   if (money.length) parts.push(`<h2>التحصيل (${money.length})</h2><div class="list">${cashLines(money)}</div>`);
@@ -398,7 +398,7 @@ async function openReport() {
   let url;
   const draw = async () => {
     $('#share').disabled = true;
-    $('#name').textContent = repName.get() ? `المندوب: ${repName.get()} (تعديل)` : 'أضف اسمك في التقرير';
+    $('#name').textContent = repName.get() ? `المندوب: ${repName.get()} (تعديل)` : 'أضف اسمك عشان يظهر في التقرير';
     // الصورة تُجهَّز قبل الضغط، لأن الآيفون لا يسمح بالمشاركة بعد انتظار.
     file = await drawReport(byMonth, date);
     if (url) URL.revokeObjectURL(url);

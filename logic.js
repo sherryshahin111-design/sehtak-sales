@@ -177,6 +177,15 @@ export const repName = {
   set: (v) => localStorage.setItem('rep_name', v.trim()),
 };
 
+/** يوضح للمشرف أن النقص حقيقي وليس نسياناً. فارغ لو فيه بيع وتحصيل. */
+export function statusText(hasSales, hasCash, byMonth) {
+  if (hasSales && hasCash) return '';
+  const when = byMonth ? 'في هذا الشهر' : 'في هذا اليوم';
+  if (hasSales) return `يوجد بيع، ولا يوجد تحصيل ${when}`;
+  if (hasCash) return `يوجد تحصيل، ولا يوجد بيع ${when}`;
+  return `لا يوجد بيع ولا تحصيل ${when}`;
+}
+
 export function summaryText(byMonth, date) {
   const list = byMonth ? sales.month(date) : sales.day(date);
   const money = sumCash(byMonth ? cash.month(date) : cash.day(date));
@@ -195,6 +204,6 @@ export function summaryText(byMonth, date) {
       return `• ${SIZES[size]}: ${s.empty ? 'لا يوجد' : s.words}`;
     }),
   ];
-  if (money) lines.push('', `*التحصيل: ${formatMoney(money)} ريال*`);
+  lines.push('', money ? `*التحصيل: ${formatMoney(money)} ريال*` : '*التحصيل: لا يوجد*');
   return lines.join('\n');
 }
