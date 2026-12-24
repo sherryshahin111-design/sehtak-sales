@@ -1,11 +1,17 @@
 // يحفظ ملفات التطبيق على الجوال ليعمل بدون إنترنت.
 // عند وجود إنترنت تُحدَّث النسخة في الخلفية وتظهر في الفتحة التالية.
-const CACHE = 'sehtak-sales-v17';
+const CACHE = 'sehtak-sales-v18';
 const FILES = [
   './', 'style.css', 'logic.js', 'report.js', 'app.js', 'manifest.webmanifest',
   'img/logo.png', 'img/hero.jpg', 'img/tile_carton.jpg', 'img/tile_pack.jpg',
   'img/tile_quarter.jpg', 'img/tile_half.jpg', 'img/tile_riyal.jpg',
   'img/icon-180.png', 'img/icon-192.png',
+  'img/rep_carton_one.webp', 'img/rep_carton_two.webp', 'img/rep_cash.webp', 'img/rep_empty.webp',
+  'img/rep_head_day.webp', 'img/rep_head_month.webp', 'img/rep_net.webp', 'img/rep_num_gold.webp',
+  'img/rep_num_green.webp', 'img/rep_num_white.webp', 'img/rep_pack_one.webp',
+  'img/rep_pack_two.webp', 'img/rep_size_half.webp', 'img/rep_size_quarter.webp',
+  'img/rep_size_riyal.webp', 'img/readex-400.woff2', 'img/readex-600.woff2',
+  'img/readex-700.woff2',
 ];
 
 // الاستضافة تطلب من المتصفح التمسك بالملف 10 دقائق، فنلغي ذلك كي يظهر التحديث في الفتحة التالية.
