@@ -1,6 +1,6 @@
 // يرسم تقرير المشرف كصورة، بنفس محتوى نسخة الأندرويد.
 import {
-  SIZES, cash, countText, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, totals,
+  cash, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, totals,
 } from './logic.js';
 
 const FONT = 'Readex, -apple-system, "SF Arabic", "Geeza Pro", system-ui, "Noto Sans Arabic", sans-serif';
@@ -11,7 +11,7 @@ const GOLD = '#ffd36b';
 const MARGIN = 70;
 const PARTS = [
   'pack_one', 'pack_two', 'carton_one', 'carton_two', 'net', 'empty', 'cash',
-  'size_quarter', 'size_half', 'size_riyal', 'num_white', 'num_gold', 'num_green',
+  'num_white', 'num_gold', 'num_green',
 ];
 // مكان كل رقم وعرضه في شريط الأرقام المجسمة، بارتفاع 240.
 const GLYPHS = {
@@ -173,30 +173,6 @@ export async function drawReport(byMonth, date) {
     number(m.text, 110, y + 3, 84, { ink: 'gold', max: 262 });
     y += 84;
   }
-
-  // الأحجام المباعة فقط، حتى لا تظهر صفوف أصفار.
-  const sold = Object.keys(SIZES).filter((size) => !totals(monthSales, size).empty);
-  if (sold.length) heading('المبيعات بالحجم');
-  sold.forEach((size, i) => {
-    y += i ? 40 : 36;
-    slab(`size_${size}`, 24, y);
-    const column = (label, t, x, max) => {
-      const parts = [[t.cartons, 'carton'], [t.packs, 'pack']].filter(([n]) => n);
-      if (!parts.length) parts.push([0, 'carton']);
-      const two = parts.length > 1;
-      text(label, x, y + (two ? 27 : 34), 16, { weight: 400, color: '#eef4ff' });
-      parts.forEach(([n, unit], j) => amount(
-        ...countText(n, unit).split(' '), x, y + (two ? 33 + j * 30 : 38), two ? 34 : 46, two ? 16 : 18, max,
-      ));
-    };
-    if (byMonth) column('الشهر', totals(monthSales, size), 184, 300);
-    else {
-      column('اليوم', totals(daySales, size), 264, 154);
-      column('الإجمالي', totals(monthSales, size), 104, 154);
-      rule(184, y + 20, 64, 0.25);
-    }
-    y += 104;
-  });
 
   heading('التحصيل');
   if (monthCash) {
