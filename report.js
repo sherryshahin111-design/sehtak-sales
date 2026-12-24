@@ -34,7 +34,11 @@ export async function drawReport(byMonth, date) {
   const cardH = (name ? 2 : 1) * 66 + 8;
   const statusTop = cardTop + cardH + 10;
   const shift = (status ? statusTop + 42 : cardTop + cardH) + 28 - 184;
-  const H = 668 + shift;
+  const d = totals(daySales);
+  const m = totals(monthSales);
+  // بدون شدات لا يوجد سطر "يعني"، فيقصر الكارت.
+  const noPacks = m.packs ? 0 : 18;
+  const H = 668 + shift - noPacks;
   const canvas = document.createElement('canvas');
   canvas.width = W * 3;
   canvas.height = H * 3;
@@ -162,6 +166,9 @@ export async function drawReport(byMonth, date) {
   }
   c.translate(0, shift);
 
+  // يوضح للمشرف أن رقم الشهر من أوله حتى يوم التقرير.
+  const monthTitle = byMonth || date.getDate() === 1
+    ? 'إجمالي الشهر' : `الشهر (من 1 إلى ${date.getDate()}/${date.getMonth() + 1})`;
   const title = (value, y, rgb) => {
     c.beginPath();
     c.roundRect(W - 24, y - 11, 6, 22, 3);
@@ -193,18 +200,20 @@ export async function drawReport(byMonth, date) {
     if (note) text(note, mid, y + 84, 14, { weight: 500, max: w - 20 });
   };
   const pair = (y, h, day, month, rgb) => {
-    if (byMonth) panel(18, y, W - 36, h, ['إجمالي الشهر', ...month], rgb, true);
+    if (byMonth) panel(18, y, W - 36, h, [monthTitle, ...month], rgb, true);
     else {
       panel(206, y, 176, h, day, rgb, true);
-      panel(18, y, 176, h, ['إجمالي الشهر', ...month], rgb, false);
+      panel(18, y, 176, h, [monthTitle, ...month], rgb, false);
     }
   };
 
   title('المبيعات', 184, PURPLE);
-  const d = totals(daySales);
-  const m = totals(monthSales);
-  const sold = (t) => (t.empty ? ['لا يوجد بيع'] : [t.text, 'كرتون', t.words]);
-  pair(204, 104, ['مبيعات اليوم', ...sold(d)], sold(m), PURPLE);
+  if (m.packs) text('كل شدتين = كرتون', 24, 184, 15, { color: '#ffd98a', align: 'left' });
+  // السطر الصغير نفس الكمية بالشدات، وليست بيعة ثانية.
+  const sold = (t) => (t.empty ? ['لا يوجد بيع'] : [t.text, 'كرتون', t.packs ? `يعني ${t.words}` : '']);
+  pair(204, 104 - noPacks, ['مبيعات اليوم', ...sold(d)], sold(m), PURPLE);
+
+  c.translate(0, -noPacks);
 
   // جدول الأحجام
   const ty = 322;
