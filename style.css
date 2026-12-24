@@ -123,8 +123,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   background: linear-gradient(#9463ff, #5a22d0); border: 1px solid rgba(255, 255, 255, .4); box-shadow: 0 6px 24px rgba(90, 34, 208, .75);
 }
 .glow:active { filter: brightness(1.15); transform: translateY(2px); }
-/* قبل كتابة الرقم: لون أهدى والكلام واضح، والضغط يفتح خانة الكتابة */
-.glow.wait { background: linear-gradient(#4a3797, #382873); border-color: rgba(181, 155, 255, .55); box-shadow: none; }
+/* قبل كتابة الرقم: باهت، والضغط يفتح خانة الكتابة */
+.glow.wait { opacity: .45; box-shadow: none; }
 .glow:disabled { opacity: .45; box-shadow: none; }
 .glow.green { background: linear-gradient(#22b365, #0e7a42); box-shadow: 0 6px 24px rgba(14, 122, 66, .75); }
 .glow svg { width: 24px; height: 24px; }
