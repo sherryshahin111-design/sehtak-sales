@@ -11,13 +11,25 @@ const GOLD = '#ffd36b';
 // كل مربع صورة 3D جاهزة، وحولها هامش للظل. الأرقام والكلام تُرسم فوقها.
 const MARGIN = 70;
 const PARTS = [
-  'pack_one', 'pack_two', 'carton_one', 'carton_two', 'net', 'empty', 'cash',
-  'num_white', 'num_gold', 'num_green',
+  'empty', 'cash', 'num_green',
+  'total', 'both', 'pack', 'carton', 'fig_net', 'fig_pack', 'fig_carton',
 ];
 // مكان كل رقم وعرضه في شريط الأرقام المجسمة، بارتفاع 240.
 const GLYPHS = {
   0: [0, 137], 1: [197, 105], 2: [362, 123], 3: [545, 126], 4: [731, 137], 5: [928, 132],
   6: [1120, 135], 7: [1315, 121], 8: [1496, 139], 9: [1695, 135], ',': [1890, 70], '.': [2020, 60],
+};
+
+// أرقام الكرتون والشدة والصافي: لكل رقم مكانه في الشريط وعرضه، وk كم نقطة في الشريط لكل نقطة في التقرير.
+const FIGURES = {
+  sale: {
+    k: 4, pad: 32, h: 320, mid: 146, gap: -2,
+    at: { ',': [1912, 53.7], '.': [2040, 52.2] }, digit: (n) => [32 + 188 * n, 115.5],
+  },
+  net: {
+    k: 2, pad: 30, h: 294, mid: 154, gap: 8.6,
+    at: { ',': [2080, 67.4], '.': [2207, 65.6] }, digit: (n) => [30 + 205 * n, 145.1],
+  },
 };
 
 export const loadImage = (src) => new Promise((ok, fail) => {
@@ -85,31 +97,31 @@ export async function drawReport(byMonth, date) {
     c.fillRect(x - 0.75, y, 1.5, h);
   });
 
-  // رقم مجسم. x هو حافته الشمال، أو اليمين لو right.
+  // رقم التحصيل المجسم. x هو حافته الشمال.
   const numberWidth = (value, h) => [...value].reduce((w, ch) => w + (GLYPHS[ch][1] * h) / 240 - 0.04 * h, 0);
-  const number = (value, x, y, h, { ink = 'white', max, right } = {}) => {
+  const number = (value, x, y, h, { max }) => {
     const full = numberWidth(value, h);
     const size = full > max ? (h * max) / full : h;
     const k = size / 240;
     const top = y + (h - size) / 2;
-    let left = right ? x - numberWidth(value, size) : x;
+    let left = x;
     words.push(() => {
       for (const ch of value) {
         const [at, w] = GLYPHS[ch];
-        c.drawImage(images[`num_${ink}`], at, 0, w + 60, 270, left - 0.02 * size - 30 * k, top, (w + 60) * k, 270 * k);
+        c.drawImage(images.num_green, at, 0, w + 60, 270, left - 0.02 * size - 30 * k, top, (w + 60) * k, 270 * k);
         left += w * k - 0.04 * size;
       }
     });
     return Math.min(full, max ?? full);
   };
   // الرقم يمين ووحدته شمال، والاثنان في منتصف العمود.
-  const amount = (value, unit, x, y, h, size, max, ink) => {
+  const amount = (value, unit, x, y, h, size, max) => {
     const uw = measure(unit, size, 600);
-    const room = max - uw - 5;
+    const room = max - uw - 12;
     const nw = Math.min(numberWidth(value, h), room);
-    const left = x - (uw + 5 + nw) / 2;
+    const left = x - (uw + 12 + nw) / 2;
     text(unit, left, y + h / 2 + size * 0.375, size, { weight: 600, align: 'left' });
-    number(value, left + uw + 5, y, h, { ink, max: room });
+    number(value, left + uw + 12, y, h, { max: room });
   };
 
   // الرأس: الاسم والتاريخ.
@@ -142,24 +154,50 @@ export async function drawReport(byMonth, date) {
     text(message, W / 2, y + 74, 22, { weight: 600, color: GOLD });
     y += 108;
   };
-  const tiles = (t, both) => {
-    y += 52;
-    if (both || (t.cartons && t.packs)) {
-      slab('carton_two', 278, y);
-      number(String(t.cartons), 288, y + 78, 62, { max: 132 });
-      slab('pack_two', 24, y);
-      number(String(t.packs), 34, y + 78, 62, { max: 158 });
-    } else {
-      slab(t.cartons ? 'carton_one' : 'pack_one', 24, y);
-      number(String(t.cartons || t.packs), 502, y + 8, 96, { right: true, max: 190 });
-    }
-    y += 142;
+  // المنتجات على قواعدها الزجاج، والصافي تحتها. الخلفية صورة بعرض التقرير تبدأ من خلف العنوان.
+  const scene = (part) => {
+    const top = y - 34;
+    slabs.push(() => {
+      const image = images[part];
+      c.globalCompositeOperation = 'lighten';
+      c.drawImage(image, 0, top, image.width / 2, image.height / 2);
+      c.globalCompositeOperation = 'source-over';
+    });
+  };
+  // رقم في منتصف x، وy هو منتصف ارتفاعه. الرقم الطويل يصغر ليناسب العرض.
+  const figure = (part, value, x, middle, max) => {
+    const { k, pad, h, mid, gap, at, digit } = FIGURES[part === 'net' ? 'net' : 'sale'];
+    const cells = [...value].map((ch) => at[ch] ?? digit(Number(ch)));
+    const wide = (cells.reduce((w, [, cell]) => w + cell + gap, 0) - gap) / k;
+    const z = Math.min(1, max / wide) / k;
+    let left = x - (wide * z * k) / 2;
+    words.push(() => {
+      for (const [from, cell] of cells) {
+        c.drawImage(images[`fig_${part}`], from - pad, 0, cell + pad * 2, h, left - pad * z, middle - mid * z, (cell + pad * 2) * z, h * z);
+        left += (cell + gap) * z;
+      }
+    });
+  };
+  const SALE = 209;
+  const sold = (t) => {
+    const both = t.cartons && t.packs;
+    scene(both ? 'both' : t.cartons ? 'carton' : 'pack');
+    if (t.cartons) figure('carton', String(t.cartons), both ? 402 : W / 2, y + SALE, both ? 220 : 440);
+    if (t.packs) figure('pack', String(t.packs), both ? 138 : W / 2, y + SALE, both ? 220 : 440);
+    y += 252;
+  };
+  const total = (t) => {
+    scene('total');
+    figure('carton', String(t.cartons), 402, y + SALE, 220);
+    figure('pack', String(t.packs), 138, y + SALE, 220);
+    figure('net', t.text, W / 2, y + 466, 344);
+    y += 559;
   };
 
   // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل.
   if (!byMonth) {
     heading('مبيعات اليوم');
-    if (d.empty) nothing('لا يوجد بيع'); else tiles(d, false);
+    if (d.empty) nothing('لا يوجد بيع'); else sold(d);
   }
 
   // كم كرتون وكم شدة من أول الشهر حتى يوم التقرير، ثم الصافي بالكرتون.
@@ -167,26 +205,23 @@ export async function drawReport(byMonth, date) {
   const range = date.getDate() === 1 ? `1/${mo}` : `من 1/${mo} إلى ${date.getDate()}/${mo}`;
   heading(byMonth ? 'إجمالي مبيعات الشهر' : 'إجمالي المبيعات حتى اليوم', byMonth ? '' : range);
   if (m.empty) nothing('لا يوجد بيع');
-  else {
-    tiles(m, true);
-    y += 26;
-    slab('net', 24, y);
-    number(m.text, 110, y + 3, 84, { ink: 'gold', max: 262 });
-    y += 84;
-  }
+  else total(m);
 
   heading('التحصيل');
   if (monthCash) {
     y += 36;
     slab('cash', 24, y);
-    const column = (label, value, x, max) => {
+    const column = (label, value, x, h, max) => {
       text(label, x, y + 51.5, 18, { weight: 600 });
-      amount(formatMoney(value), 'ريال', x, y + 56.5, 66, 19, max, 'green');
+      amount(formatMoney(value), 'ريال', x, y + 89.5 - h / 2, h, 20, max);
     };
-    if (byMonth) column('إجمالي الشهر', monthCash, W / 2, 440);
+    if (byMonth) column('إجمالي الشهر', monthCash, W / 2, 66, 440);
     else {
-      column('تحصيل اليوم', dayCash, 393, 224);
-      column('الإجمالي حتى اليوم', monthCash, 147, 224);
+      // الرقمان بنفس الحجم: الأطول يحدد حجم الاثنين.
+      const room = 212 - 12 - measure('ريال', 20, 600);
+      const h = Math.min(57, ...[dayCash, monthCash].map((v) => (57 * room) / numberWidth(formatMoney(v), 57)));
+      column('تحصيل اليوم', dayCash, 393, h, 212);
+      column('الإجمالي حتى اليوم', monthCash, 147, h, 212);
       rule(270, y + 26, 96, 0.4);
     }
     y += 134;
