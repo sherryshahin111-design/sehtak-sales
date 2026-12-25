@@ -24,16 +24,6 @@ const json = (key) => { try { return JSON.parse(store.getItem(key)); } catch { r
 
 export const me = { get: () => json('me'), set: (v) => store.setItem('me', JSON.stringify(v)) };
 
-/** علامة هذا الجوال، فحساب المشرف لا يفتح من جوال آخر. */
-function device() {
-  let id = store.getItem('device');
-  if (!/^[0-9a-f]{64}$/.test(id || '')) {
-    id = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    store.setItem('device', id);
-  }
-  return id;
-}
-
 /** اسم صاحب الأرقام التي على الجوال، ويبقى معروفاً بعد الخروج. */
 export const owner = () => json('owner')?.name || '';
 const rowsHere = () => sales.rows().length + cash.rows().length;
@@ -42,10 +32,10 @@ const rowsHere = () => sales.rows().length + cash.rows().length;
  * دخول أو تسجيل جديد. يعيد '' لو نجح، أو سبب الرفض.
  * isNew(name, rows): يُسأل قبل عمل حساب جديد. keep(name, rows): قبل إرسال أرقام موجودة لأول مرة.
  */
-export async function login(boss, name, code, { isNew, keep }) {
+export async function login(boss, name, code, pin, { isNew, keep }) {
   const rows = rowsHere();
   // أرقام مندوب آخر على الجوال: لا يُعمل حساب جديد فوقها.
-  const body = boss ? { p_name: name, p_code: code, p_device: device() } : { p_name: name, p_pin: code };
+  const body = boss ? { p_name: name, p_code: code, p_pin: pin } : { p_name: name, p_pin: pin };
   const way = boss ? 'boss_login' : 'rep_login';
   let r = await call(way, { ...body, p_new: false });
   let agreed = false;
@@ -65,6 +55,7 @@ export async function login(boss, name, code, { isNew, keep }) {
     store.setItem('owner', JSON.stringify({ id: r.id, name: r.name }));
   }
   me.set(r);
+  store.removeItem('push');
   cloud.state = 'idle';
   return '';
 }

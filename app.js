@@ -745,11 +745,12 @@ function showLogin(message = '') {
   const canGoBack = !isBlank();
   $('#nav').hidden = true;
   let bossSide = false;
+  let typed = ''; // أرقام المشرف المكتوبة
   box.innerHTML = `<form autocomplete="off">${canGoBack ? `<button type="button" class="glass" id="leave-login" aria-label="رجوع">${ICON.right}</button>` : ''}
     <img src="img/logo.png" alt="صحتك"><h1>أهلًا بيك</h1><p id="why" role="status"></p>
     <div class="switch"><button type="button" data-boss="">مندوب</button><button type="button" data-boss="1">مشرف</button></div>
-    <label for="who">الاسم الثلاثي</label><input class="field" id="who" name="username" lang="ar" maxlength="45" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="زي: أحمد محمد علي">
-    <label for="pin" id="pin-label"></label><input class="field" id="pin" name="password" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="go">
+    <label for="who" id="who-label"></label><input class="field" id="who" name="username" lang="ar" maxlength="50" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="زي: أحمد محمد علي">
+    <label for="pin">رقم سري من اختيارك</label><input class="field" id="pin" name="password" type="password" inputmode="numeric" maxlength="6" autocomplete="off" enterkeyhint="go" placeholder="6 أرقام">
     <button class="glow" id="enter">دخول</button>
     ${canGoBack ? '' : `<button type="button" class="link" id="old">${ICON.back}رجّع نسختي الاحتياطية</button>`}
     <button type="button" class="outline" id="install-app" ${installer ? '' : 'hidden'}>ثبّته على الجوال</button></form>`;
@@ -758,10 +759,8 @@ function showLogin(message = '') {
   const side = (next) => {
     bossSide = next;
     box.querySelectorAll('[data-boss]').forEach((b) => b.setAttribute('aria-pressed', Boolean(b.dataset.boss) === next));
-    $('#pin-label').textContent = next ? '3 أرقام من اختيارك' : 'رقم سري من اختيارك';
-    pin.maxLength = next ? 3 : 6;
-    pin.placeholder = next ? '3 أرقام' : '6 أرقام';
-    pin.value = '';
+    $('#who-label').textContent = next ? 'الاسم الثلاثي وبعده 3 أرقام' : 'الاسم الثلاثي';
+    who.placeholder = next ? 'زي: محمد سعد خالد 482' : 'زي: أحمد محمد علي';
     say('أول مرة؟ اكتب اسمك واختار رقمك<br>وبعد كده ادخل بنفس الاسم والرقم', false);
   };
   box.querySelectorAll('[data-boss]').forEach((b) => { b.onclick = () => side(Boolean(b.dataset.boss)); });
@@ -780,30 +779,34 @@ function showLogin(message = '') {
   };
   who.onkeydown = (event) => { if (event.key === 'Enter') { event.preventDefault(); pin.focus(); } };
   const isNew = (name, rows) => ask(`<h2>${bossSide ? 'حساب المشرف' : 'حساب جديد'}</h2><p class="who"></p><p>${bossSide
-    ? 'احفظ الـ3 أرقام، هتدخل بيهم كل مرة، ومن الجوال ده بس.' : `احفظ الرقم السري، محدش يعرفه غيرك.${rows ? `<br>وعندك ${rows} عملية هتتبعت للمشرف، وهتفضل على الجوال.` : ''}`}</p>
-    <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">سجّلني</button></div>`, name);
+    ? 'احفظ الـ3 أرقام والرقم السري. هتدخل بيهم من أي جوال، ومحدش يعرفهم غيرك.' : `احفظ الرقم السري، محدش يعرفه غيرك.${rows ? `<br>وعندك ${rows} عملية هتتبعت للمشرف، وهتفضل على الجوال.` : ''}`}</p>
+    <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">سجّلني</button></div>`, bossSide ? `${name} ${typed}` : name);
   const keep = (name, rows) => ask(`<h2>نبعت أرقامك؟</h2><p class="who"></p><p>على الجوال ${rows} عملية هتتبعت للمشرف باسمك، وهتفضل عندك زي ما هي.</p>
     <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">كمّل</button></div>`, name);
   $('form', box).onsubmit = async (event) => {
     event.preventDefault();
-    const name = who.value.trim();
+    // "محمد سعد خالد 482": الاسم، وبعده أرقام المشرف.
+    const [, name, tail] = englishDigits(who.value.replace(/[\u200e\u200f\u061c]/g, '')).match(/^\s*(.*?)\s*([0-9 ]*)$/);
+    const three = tail.replace(/ /g, '');
     const code = englishDigits(pin.value).replace(/\D/g, '');
     const asBoss = bossSide;
     if (!name) { say('اكتب اسمك الثلاثي'); who.focus(); return; }
-    if (/[0-9٠-٩]/.test(name)) { say('الاسم من غير أرقام. الأرقام ليها خانة لوحدها'); who.focus(); return; }
-    if (code.length !== (asBoss ? 3 : 6)) { say(asBoss ? 'اكتب 3 أرقام' : 'الرقم السري 6 أرقام'); pin.focus(); return; }
+    if (!asBoss && three) { say('الأرقام جنب الاسم للمشرف بس<br>لو إنت المشرف، اختار «مشرف»'); return; }
+    if (/[0-9]/.test(name) || (asBoss && three.length !== 3)) { say('اكتب 3 أرقام بعد اسمك<br>زي: محمد سعد خالد 482'); who.focus(); return; }
+    if (code.length !== 6) { say('الرقم السري 6 أرقام'); pin.focus(); return; }
+    typed = three;
     const button = $('#enter');
     button.disabled = true;
     button.textContent = 'لحظة...';
     const before = isBlank();
     let error;
-    try { error = await login(asBoss, name, code, { isNew, keep }); } catch { error = 'store'; }
+    try { error = await login(asBoss, name, three, code, { isNew, keep }); } catch { error = 'store'; }
     if (error) {
       button.disabled = false;
       button.textContent = 'دخول';
       say({
-        bad: asBoss ? 'الأرقام غلط' : 'الاسم ده متسجّل، والرقم السري غلط', short: 'لازم الاسم ثلاثي، زي: أحمد محمد علي',
-        closed: 'فيه مشرف مسجّل بالفعل<br>لو ده إنت، راجع اسمك', device: 'حساب المشرف مفتوح على جوال تاني', noboss: 'المشرف لسه ماسجّلش<br>لازم يسجّل الأول',
+        bad: asBoss ? 'الـ3 أرقام أو الرقم السري غلط' : 'الاسم ده متسجّل، والرقم السري غلط', short: 'لازم الاسم ثلاثي، زي: أحمد محمد علي',
+        closed: 'فيه مشرف مسجّل بالفعل<br>لو ده إنت، راجع اسمك', noboss: 'المشرف لسه ماسجّلش<br>لازم يسجّل الأول',
         taken: asBoss ? 'الاسم ده متسجّل مندوب' : 'الاسم ده متسجّل مشرف', weak: 'الرقم ده سهل، اختار رقم أصعب', full: 'الفريق وصل لأقصى عدد',
         other: `الجوال ده عليه أرقام ${esc(owner())}<br>ادخل باسمه`, locked: 'محاولات كتير غلط<br>استنى شوية وجرّب تاني', stopped: 'الحساب ده متوقف، كلّم المشرف',
         net: 'مفيش نت. النت مطلوب عند الدخول بس', store: 'ذاكرة المتصفح ممتلئة أو التصفح خاص', cancel: '',
@@ -813,7 +816,7 @@ function showLogin(message = '') {
     document.activeElement?.blur();
     navigator.storage?.persist?.();
     enter();
-    if (me.get().role !== 'rep') return;
+    if (me.get().role !== 'rep') { boss.wake(); return; }
     await sync();
     if (before && !isBlank()) notice('رجعت كل بياناتك');
   };

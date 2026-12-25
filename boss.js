@@ -205,5 +205,12 @@ export function bossScreens(ui) {
     net: 'مفيش نت، جرّب تاني', auth: 'ادخل تاني باسمك وأرقامك',
   }[error] || 'حصلت مشكلة، راجع البيانات وجرّب تاني');
 
-  return { team: teamScreen, reps: repsScreen, trep: reportScreen, refresh, who: () => me.get()?.name };
+  /** بعد دخول جديد: لو الإذن موجود من قبل يرجع الإشعار وحده. */
+  async function wake() {
+    if (!canPush() || Notification.permission !== 'granted') return;
+    try { await startPush(); } catch { return; }
+    ui.redraw();
+  }
+
+  return { wake, team: teamScreen, reps: repsScreen, trep: reportScreen, refresh, who: () => me.get()?.name };
 }
