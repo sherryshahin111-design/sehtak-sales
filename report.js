@@ -155,21 +155,20 @@ export async function drawReport(byMonth, date) {
     y += 108;
   };
   // المنتجات على قواعدها الزجاج، والصافي تحتها. الخلفية صورة بعرض التقرير تبدأ من خلف العنوان.
-  const scene = (part) => {
-    const top = y - 34;
+  const scene = (part, top, z = 1) => {
     slabs.push(() => {
       const image = images[part];
       c.globalCompositeOperation = 'lighten';
-      c.drawImage(image, 0, top, image.width / 2, image.height / 2);
+      c.drawImage(image, (W - W * z) / 2, top, W * z, (image.height / 2) * z);
       c.globalCompositeOperation = 'source-over';
     });
   };
-  // رقم في منتصف x، وy هو منتصف ارتفاعه. الرقم الطويل يصغر ليناسب العرض.
-  const figure = (part, value, x, middle, max) => {
+  // رقم في منتصف x، وmiddle هو منتصف ارتفاعه. الرقم الطويل يصغر ليناسب العرض.
+  const figure = (part, value, x, middle, max, scale = 1) => {
     const { k, pad, h, mid, gap, at, digit } = FIGURES[part === 'net' ? 'net' : 'sale'];
     const cells = [...value].map((ch) => at[ch] ?? digit(Number(ch)));
     const wide = (cells.reduce((w, [, cell]) => w + cell + gap, 0) - gap) / k;
-    const z = Math.min(1, max / wide) / k;
+    const z = Math.min(scale, max / wide) / k;
     let left = x - (wide * z * k) / 2;
     words.push(() => {
       for (const [from, cell] of cells) {
@@ -178,26 +177,28 @@ export async function drawReport(byMonth, date) {
       }
     });
   };
-  const SALE = 209;
+  // مبيعات اليوم أصغر من الإجمالي، فيبان الفرق بينهما من أول نظرة.
+  const SMALL = 0.8;
   const sold = (t) => {
     const both = t.cartons && t.packs;
-    scene(both ? 'both' : t.cartons ? 'carton' : 'pack');
-    if (t.cartons) figure('carton', String(t.cartons), both ? 402 : W / 2, y + SALE, both ? 220 : 440);
-    if (t.packs) figure('pack', String(t.packs), both ? 138 : W / 2, y + SALE, both ? 220 : 440);
-    y += 252;
+    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 147, both ? 176 : 352, SMALL);
+    scene(both ? 'both' : t.cartons ? 'carton' : 'pack', y - 47, SMALL);
+    if (t.cartons) add('carton', t.cartons, 375.6);
+    if (t.packs) add('pack', t.packs, 164.4);
+    y += 180;
   };
   const total = (t) => {
-    scene('total');
-    figure('carton', String(t.cartons), 402, y + SALE, 220);
-    figure('pack', String(t.packs), 138, y + SALE, 220);
-    figure('net', t.text, W / 2, y + 466, 344);
-    y += 559;
+    scene('total', y - 58);
+    figure('carton', String(t.cartons), 402, y + 185, 220);
+    figure('pack', String(t.packs), 138, y + 185, 220);
+    figure('net', t.text, W / 2, y + 442, 344);
+    y += 525;
   };
 
-  // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل.
-  if (!byMonth) {
+  // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل. واليوم بدون بيع مكتوب في السطر الذي فوق.
+  if (!byMonth && !d.empty) {
     heading('مبيعات اليوم');
-    if (d.empty) nothing('لا يوجد بيع'); else sold(d);
+    sold(d);
   }
 
   // كم كرتون وكم شدة من أول الشهر حتى يوم التقرير، ثم الصافي بالكرتون.
@@ -226,14 +227,14 @@ export async function drawReport(byMonth, date) {
     }
     y += 134;
   } else nothing('لا يوجد تحصيل');
-  text('تطبيق مبيعات صحتك', W / 2, y + 54, 16, { weight: 400, color: '#a9a3bb' });
+  text('تطبيق مبيعات صحتك', W / 2, y + 42, 16, { weight: 400, color: '#a9a3bb' });
 
   canvas.width = W * 2;
-  canvas.height = (y + 80) * 2;
+  canvas.height = (y + 62) * 2;
   c.scale(2, 2);
   c.direction = 'rtl';
   c.fillStyle = '#08080d';
-  c.fillRect(0, 0, W, y + 80);
+  c.fillRect(0, 0, W, y + 62);
   c.drawImage(images.head, 0, 0, W, 300);
   slabs.forEach((draw) => draw());
   words.forEach((draw) => draw());
