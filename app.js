@@ -1,9 +1,12 @@
+import { bossScreens, esc } from './boss.js';
+import { changedLocally, cloud, login, logout, me, owner, sync, waiting } from './cloud.js';
 import {
-  backupTime, decodeBackup, encodeBackup, isBlank, restoreBackup,
-  SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, firstMonth, formatMoney, fullDay,
+  backupTime, decodeBackup, encodeBackup, hooks, isBlank, restoreBackup,
+  SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, englishDigits, firstMonth, formatMoney, fullDay,
   monthName, parseMoney, repName, sales, sameDay, sameMonth, sumCash, summaryText, timeOn, timeText, totals, weekday,
 } from './logic.js';
 import { drawReport } from './report.js';
+import { store } from './store.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const frame = $('#screen');
@@ -18,6 +21,8 @@ const ICON = {
   right: icon('<path d="M9 5l7 7-7 7"/>'),
   down: icon('<path d="M7 10l5 5 5-5"/>'),
   left: icon('<path d="M15 5l-7 7 7 7"/>'),
+  chat: icon('<path d="M4 20l1.300-4A8 8 0 1 1 8.500 19z"/>'),
+  cloud: icon('<path d="M7 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.500 1.500A3.800 3.800 0 0 1 17.500 18zM9.500 13.500l2 2 3.500-3.800"/>'),
   safe: icon('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>'),
   back: icon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4.500h4.500M12 8v4.500l3 2"/>'),
 };
@@ -118,7 +123,7 @@ function arc(cx, cy, r, a, b, stroke, width, more = '') {
 }
 
 /** الدايرة: الصافي في النص، والأزرق نصيب الكراتين، والبنفسجي نصيب الشدات. */
-function ring(t, report) {
+function ring(t, report, label) {
   const [cx, cy, r] = [270, 121, 59];
   const gap = 0.028;
   const share = t.empty ? 0 : t.cartons / t.value;
@@ -133,7 +138,7 @@ function ring(t, report) {
     ${t.empty ? '' : all(0, 0, 'filter="url(#glow)" opacity=".85"')}${all(5, 1)}${all(0, 2)}
     ${arc(cx, cy, r + 3.1, 0.03, 0.25, '#fff', 2.2, 'stroke-opacity=".7"')}
     ${report // "صافي كرتون" تكفي، فلا تتكرر الكلمة تحت الرقم
-    ? words('صافي كرتون', cx, cy - 17, 14, '#fff') + gold(t.text, cx, cy + 14, 94, 50)
+    ? words(label || 'صافي كرتون', cx, cy - 17, label ? 13 : 14, '#fff') + gold(t.text, cx, cy + 14, 94, 50)
     : words('إجمالي مبيعاتي', cx, cy - 22, 11.8, '#fff') + gold(t.text, cx, cy + 7, 89, 50) + words('كرتون', cx, cy + 40, 14, '#ffdf8f')}`;
 }
 
@@ -144,7 +149,7 @@ function gem(name, count, x, y) {
 }
 
 /** مشهد التسجيل ومبيعاتي: اللوجو والإزازة شمال، والدايرة والمربعين يمين. */
-function drawScene(t, report) {
+function drawScene(t, report, label) {
   const box = $('.scene');
   const width = box.clientWidth;
   // في مبيعاتي لا يوجد زر تاريخ، فترتفع الدايرة مكانه.
@@ -162,7 +167,7 @@ function drawScene(t, report) {
       <linearGradient id="violet" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="55" y2="187"><stop stop-color="#cfa0ff"/><stop offset="1" stop-color="#5a27b8"/></linearGradient>
       <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>
     ${bottleAndLogo(middle, design * k, (k * design) / SCENE)}
-    <g transform="translate(${column} ${-up * k}) scale(${k})">${ring(t, report)}${gem('carton', t.cartons, 273, 197)}${gem('pack', t.packs, 195, 197)}</g></svg>`;
+    <g transform="translate(${column} ${-up * k}) scale(${k})">${ring(t, report, label)}${gem('carton', t.cartons, 273, 197)}${gem('pack', t.packs, 195, 197)}</g></svg>`;
   if (!report) placeDay(column + 270 * k);
 }
 
@@ -233,9 +238,10 @@ function save(action) {
   }
 }
 
-function ask(html) {
+function ask(html, who) {
   const box = $('#dialog');
   box.innerHTML = `<form method="dialog">${html}</form>`;
+  if (who) $('.who', box).textContent = who;
   box.returnValue = '';
   box.showModal();
   return new Promise((done) => { box.onclose = () => done(box.returnValue === 'ok'); });
@@ -276,9 +282,7 @@ function sellScreen() {
       <button class="glow" id="add"></button>
       ${last ? `<div class="line"><span class="grow">آخر إضافة: ${countText(last.quantity, last.unit)} ${SIZES[last.size]}</span>
         <button class="undo" id="undo">تراجع</button></div>` : ''}
-      ${isBlank() ? '<div class="line"><span class="grow">كان عندك بيانات قبل كده؟</span><button class="undo old" id="old">رجّعها</button></div>' : ''}
     </div>`;
-  if ($('#old')) $('#old').onclick = pickBackup;
   drawScene(until);
   bindEntryHero();
   const input = $('#count');
@@ -402,8 +406,10 @@ function reportScreen() {
         <span>${SIZES[s]}<small>${totals(list, s).words.split(' + ').map((w) => `<i ${w.length > 10 ? 'class="long"' : ''}>${w}</i>`).join('')}</small></span></div>`).join('')}</div>
       <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(sumCash(money))} ريال</b></div>
       <button class="glow green" id="send">${ICON.send}إرسال للمشرف</button>
+      <div class="cloud" id="cloud"></div>
       <div class="row">${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
         <button class="link" id="backup">${ICON.safe}نسخة احتياطية</button></div>
+        <div class="row links"><button class="link" id="out">${me.get() ? 'تسجيل خروج' : cloud.state === 'auth' ? 'الدخول انتهى، ادخل تاني' : 'تسجيل دخول (مندوب أو مشرف)'}</button></div>
       ${hasData && state.details ? details(list, money, t) : ''}
     </div>`;
 
@@ -421,6 +427,8 @@ function reportScreen() {
   }
   $('#send').onclick = () => openReport();
   $('#backup').onclick = openBackup;
+  $('#out').onclick = () => (me.get() ? leave() : showLogin());
+  showCloud();
   if (!hasData) return;
   $('#more').onclick = () => { state.details = !state.details; render(); };
   if (!state.details) return;
@@ -509,9 +517,9 @@ function pickBackup() {
       <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">رجّعها</button></div>`);
     if (!yes) return;
     let added = 0;
-    if (!save(() => { added = restoreBackup(backup); })) { render(); return; }
+    if (!save(() => { added = restoreBackup(backup); })) return;
     closeSheet();
-    render();
+    if ($('#login').hidden) render(); else enter();
     notice(added ? `رجعت بياناتك: ${added} عملية` : 'كل البيانات دي موجودة عندك بالفعل');
   };
   input.click();
@@ -555,11 +563,23 @@ function openBackup() {
   };
 }
 
+async function share(file, url) {
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
+      notice('تم حفظ الصورة، أرسلها من واتساب');
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') notice('لم تتم المشاركة، حاول مرة أخرى');
+  }
+}
+
 async function openReport() {
   const sheet = $('#sheet');
   const { byMonth, date } = state;
   sheet.innerHTML = `<header><button aria-label="رجوع">${ICON.right}</button>تقرير المشرف</header>
-    <div class="shot"></div><button class="link" id="name"></button>
+    <div class="shot"></div>${me.get() ? '' : '<button class="link" id="name"></button>'}
     <button class="glow green" id="share" disabled>${ICON.send}إرسال على واتساب</button>
     <p class="hint">اختار واتساب من القايمة، وبعدها اسم المشرف.</p>`;
   sheet.hidden = false;
@@ -568,7 +588,7 @@ async function openReport() {
   let url;
   const draw = async () => {
     $('#share').disabled = true;
-    $('#name').textContent = repName.get() ? `المندوب: ${repName.get()} (تعديل)` : 'أضف اسمك عشان يظهر في التقرير';
+    if ($('#name')) $('#name').textContent = repName.get() ? `المندوب: ${repName.get()} (تعديل)` : 'أضف اسمك عشان يظهر في التقرير';
     // الصورة تُجهَّز قبل الضغط، لأن الآيفون لا يسمح بالمشاركة بعد انتظار.
     file = await drawReport(byMonth, date);
     if (url) URL.revokeObjectURL(url);
@@ -581,29 +601,18 @@ async function openReport() {
     document.body.style.overflow = '';
     if (url) URL.revokeObjectURL(url);
   };
-  $('#name').onclick = async () => {
-    const wait = ask(`<h2>اسمك في التقرير</h2><input class="field" id="rep" maxlength="30" autocomplete="name" aria-label="اسمك">
-      <div class="acts"><button type="button" id="no">إلغاء</button><button class="ok" value="ok">حفظ</button></div>`);
-    const input = $('#rep');
-    input.value = repName.get();
-    $('#no').onclick = () => $('#dialog').close('');
-    if (!(await wait) || !save(() => repName.set(input.value))) return;
-    try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
-  };
-  $('#share').onclick = async () => {
-    try {
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-      else {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = file.name;
-        a.click();
-        notice('تم حفظ الصورة، أرسلها من واتساب');
-      }
-    } catch (e) {
-      if (e.name !== 'AbortError') notice('لم تتم المشاركة، حاول مرة أخرى');
-    }
-  };
+  if ($('#name')) {
+    $('#name').onclick = async () => {
+      const wait = ask(`<h2>اسمك في التقرير</h2><input class="field" id="rep" maxlength="45" autocomplete="name" aria-label="اسمك">
+        <div class="acts"><button type="button" id="no">إلغاء</button><button class="ok" value="ok">حفظ</button></div>`);
+      const input = $('#rep');
+      input.value = repName.get();
+      $('#no').onclick = () => $('#dialog').close('');
+      if (!(await wait) || !save(() => repName.set(input.value))) return;
+      try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
+    };
+  }
+  $('#share').onclick = () => share(file, url);
   try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
 }
 
@@ -618,7 +627,8 @@ function markTab(tab) {
 
 function render() {
   markTab(swipe && !swipe.go ? swipe.from : state.tab);
-  ({ sell: sellScreen, cash: cashScreen, report: reportScreen })[state.tab]();
+  ({ sell: sellScreen, cash: cashScreen, report: reportScreen, team: boss.team, reps: boss.reps, trep: boss.trep })[state.tab]();
+  dot();
 }
 
 // الضغط في مكان فاضي من شاشة التسجيل يشيل علامات الصح.
@@ -633,20 +643,181 @@ frame.addEventListener('click', (event) => {
   render();
 });
 
-navSpace = innerHeight - $('#nav').getBoundingClientRect().top;
+const boss = bossScreens({ $, ICON, state, render, notice, ask, pickDay, sceneTop, drawScene, closeSheet, share, leave, screen: () => screen, redraw });
 // عند تدوير الجوال أو تغيّر المقاس، وليس أثناء الكتابة.
 addEventListener('resize', () => {
-  if (!['count', 'money'].includes(document.activeElement?.id)) render();
+  if (inside() && !['count', 'money'].includes(document.activeElement?.id)) render();
 });
 
-document.querySelectorAll('#nav button').forEach((b) => {
-  b.onclick = () => {
-    settle();
-    openTab(b.dataset.tab);
-    render();
-    scrollTo(0, 0);
-  };
+const NAV = {
+  rep: [['sell', 'تسجيل', '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'], ['cash', 'التحصيل', '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'], ['report', 'مبيعاتي', '<path d="M6 19v-6M12 19V5M18 19v-9"/>']],
+  boss: [['team', 'الفريق', '<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.500 3 5.500"/>'], ['reps', 'المناديب', '<path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/>'], ['trep', 'التقرير', '<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>']],
+};
+let TABS = [];
+const inside = () => $('#login').hidden && TABS.length > 0;
+
+/** شاشات المندوب أو المشرف حسب الحساب. */
+function enter(tab) {
+  // من عنده أرقام من قبل يفتح عادي بدون دخول، ولا يُرسل منها شيء.
+  const { role = 'rep', name } = me.get() || {};
+  if (name && role === 'rep' && repName.get() !== name) repName.set(name);
+  TABS = NAV[role].map(([id]) => id);
+  $('#nav').innerHTML = NAV[role].map(([id, label, path]) => `<button data-tab="${id}">${icon(path)}<span>${label}</span></button>`).join('');
+  document.querySelectorAll('#nav button').forEach((b) => {
+    b.onclick = () => {
+      settle();
+      openTab(b.dataset.tab);
+      render();
+      scrollTo(0, 0);
+    };
+  });
+  $('#login').hidden = true;
+  $('#nav').hidden = false;
+  navSpace = innerHeight - $('#nav').getBoundingClientRect().top;
+  Object.assign(state, { tab: tab || TABS[0], byMonth: false, date: new Date(), pastDay: null, unit: null, size: null, count: '', money: '' });
+  render();
+  pull();
+}
+
+/** المندوب يرفع ويستلم، والمشرف يجيب الجديد. */
+const pull = () => (!me.get() ? null : me.get().role === 'boss' ? boss.refresh() : sync());
+
+/** إعادة رسم لا تقطع كتابة ولا سحباً ولا نافذة مفتوحة. */
+function redraw() {
+  if (!inside() || swipe || ['count', 'money'].includes(document.activeElement?.id)) return;
+  const y = scrollY;
+  render();
+  scrollTo(0, y);
+}
+
+function showCloud() {
+  const box = $('#cloud');
+  if (!box) return;
+  box.hidden = !me.get();
+  if (box.hidden) return;
+  const n = waiting();
+  const at = cloud.at() && new Date(cloud.at());
+  box.className = `cloud ${n ? 'wait' : 'ok'}`;
+  box.innerHTML = `${ICON.cloud}<span>${n ? `${n === 1 ? 'عملية واحدة لسه ماوصلتش' : `${n} عمليات لسه ماوصلوش`}${cloud.state === 'net' ? '، مستني النت' : cloud.state === 'problem' ? '، فيه مشكلة' : ''}`
+    : `كله وصل للمشرف${at ? ` · ${sameDay(at, new Date()) ? '' : `${dayName(at)} `}${timeText(at)}` : ''}`}</span>`;
+}
+
+/** نقطة صفرا على «مبيعاتي» لو فيه شيء لم يصل من فترة. */
+function dot() {
+  $('#nav [data-tab=report]')?.classList.toggle('pending', Boolean(me.get()) && cloud.state === 'net' && waiting() > 0);
+}
+
+hooks.changed = changedLocally;
+cloud.onChange = (changed) => {
+  if (changed) redraw();
+  showCloud();
+  dot();
+};
+cloud.onAuth = () => {
+  closeSheet();
+  if ($('#dialog').open) $('#dialog').close('');
+  if (isBlank()) showLogin('الدخول انتهى، ادخل تاني');
+  else { enter(); notice('الدخول انتهى. ادخل تاني من «مبيعاتي»، وأرقامك محفوظة'); }
+};
+cloud.onJoin = (names) => notice(names.length > 2 ? `${names.length} مناديب سجّلوا في التطبيق` : names.map((name) => `${name} سجّل في التطبيق`).join('، '));
+
+async function leave() {
+  const rep = me.get().role === 'rep';
+  const n = rep ? waiting() : 0;
+  const yes = await ask(`<h2>تسجيل خروج؟</h2><p>${n ? `<b class="warn">فيه ${n} لسه ماوصلوش للمشرف.</b><br>` : ''}${rep ? 'أرقامك هتفضل على الجوال، ومش هيوصل للمشرف جديد لحد ما تدخل تاني.' : 'أرقام الفريق محفوظة، وترجع لما تدخل تاني باسمك وأرقامك.'}</p>
+    <div class="acts"><button value="">إلغاء</button><button class="bad" value="ok">خروج</button></div>`);
+  if (!yes) return;
+  logout();
+  if (isBlank()) showLogin(); else enter();
+}
+
+// أندرويد: زر التثبيت يظهر عندما يسمح المتصفح.
+let installer = null;
+addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installer = event;
+  if ($('#install-app')) $('#install-app').hidden = false;
 });
+
+/** الدخول أو التسجيل: مندوب أو مشرف. يظهر أول ما يفتح التطبيق، أو من «مبيعاتي». */
+function showLogin(message = '') {
+  const box = $('#login');
+  const canGoBack = !isBlank();
+  $('#nav').hidden = true;
+  let bossSide = false;
+  box.innerHTML = `<form autocomplete="off">${canGoBack ? `<button type="button" class="glass" id="leave-login" aria-label="رجوع">${ICON.right}</button>` : ''}
+    <img src="img/logo.png" alt="صحتك"><h1>أهلًا بيك</h1><p id="why" role="status"></p>
+    <div class="switch"><button type="button" data-boss="">مندوب</button><button type="button" data-boss="1">مشرف</button></div>
+    <label for="who">الاسم الثلاثي</label><input class="field" id="who" name="username" lang="ar" maxlength="45" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="زي: أحمد محمد علي">
+    <label for="pin" id="pin-label"></label><input class="field" id="pin" name="password" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="go">
+    <button class="glow" id="enter">دخول</button>
+    ${canGoBack ? '' : `<button type="button" class="link" id="old">${ICON.back}رجّع نسختي الاحتياطية</button>`}
+    <button type="button" class="outline" id="install-app" ${installer ? '' : 'hidden'}>ثبّته على الجوال</button></form>`;
+  const [who, pin, why] = [$('#who'), $('#pin'), $('#why')];
+  const say = (text, warn = true) => { why.innerHTML = text; why.classList.toggle('warn', warn); };
+  const side = (next) => {
+    bossSide = next;
+    box.querySelectorAll('[data-boss]').forEach((b) => b.setAttribute('aria-pressed', Boolean(b.dataset.boss) === next));
+    $('#pin-label').textContent = next ? '3 أرقام من اختيارك' : 'رقم سري من اختيارك';
+    pin.maxLength = next ? 3 : 6;
+    pin.placeholder = next ? '3 أرقام' : '6 أرقام';
+    pin.value = '';
+    say('أول مرة؟ اكتب اسمك واختار رقمك<br>وبعد كده ادخل بنفس الاسم والرقم', false);
+  };
+  box.querySelectorAll('[data-boss]').forEach((b) => { b.onclick = () => side(Boolean(b.dataset.boss)); });
+  side(false);
+  if (message) say(message);
+  who.value = owner();
+  box.hidden = false;
+  box.scrollTop = 0;
+  if (canGoBack) $('#leave-login').onclick = () => { document.activeElement?.blur(); enter('report'); };
+  else $('#old').onclick = pickBackup;
+  $('#install-app').onclick = async () => {
+    installer?.prompt();
+    await installer?.userChoice;
+    installer = null;
+    $('#install-app').hidden = true;
+  };
+  who.onkeydown = (event) => { if (event.key === 'Enter') { event.preventDefault(); pin.focus(); } };
+  const isNew = (name, rows) => ask(`<h2>${bossSide ? 'حساب المشرف' : 'حساب جديد'}</h2><p class="who"></p><p>${bossSide
+    ? 'احفظ الـ3 أرقام، هتدخل بيهم كل مرة، ومن الجوال ده بس.' : `احفظ الرقم السري، محدش يعرفه غيرك.${rows ? `<br>وعندك ${rows} عملية هتتبعت للمشرف، وهتفضل على الجوال.` : ''}`}</p>
+    <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">سجّلني</button></div>`, name);
+  const keep = (name, rows) => ask(`<h2>نبعت أرقامك؟</h2><p class="who"></p><p>على الجوال ${rows} عملية هتتبعت للمشرف باسمك، وهتفضل عندك زي ما هي.</p>
+    <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">كمّل</button></div>`, name);
+  $('form', box).onsubmit = async (event) => {
+    event.preventDefault();
+    const name = who.value.trim();
+    const code = englishDigits(pin.value).replace(/\D/g, '');
+    const asBoss = bossSide;
+    if (!name) { say('اكتب اسمك الثلاثي'); who.focus(); return; }
+    if (/[0-9٠-٩]/.test(name)) { say('الاسم من غير أرقام. الأرقام ليها خانة لوحدها'); who.focus(); return; }
+    if (code.length !== (asBoss ? 3 : 6)) { say(asBoss ? 'اكتب 3 أرقام' : 'الرقم السري 6 أرقام'); pin.focus(); return; }
+    const button = $('#enter');
+    button.disabled = true;
+    button.textContent = 'لحظة...';
+    const before = isBlank();
+    let error;
+    try { error = await login(asBoss, name, code, { isNew, keep }); } catch { error = 'store'; }
+    if (error) {
+      button.disabled = false;
+      button.textContent = 'دخول';
+      say({
+        bad: asBoss ? 'الأرقام غلط' : 'الاسم ده متسجّل، والرقم السري غلط', short: 'لازم الاسم ثلاثي، زي: أحمد محمد علي',
+        closed: 'فيه مشرف مسجّل بالفعل<br>لو ده إنت، راجع اسمك', device: 'حساب المشرف مفتوح على جوال تاني', noboss: 'المشرف لسه ماسجّلش<br>لازم يسجّل الأول',
+        taken: asBoss ? 'الاسم ده متسجّل مندوب' : 'الاسم ده متسجّل مشرف', weak: 'الرقم ده سهل، اختار رقم أصعب', full: 'الفريق وصل لأقصى عدد',
+        other: `الجوال ده عليه أرقام ${esc(owner())}<br>ادخل باسمه`, locked: 'محاولات كتير غلط<br>استنى شوية وجرّب تاني', stopped: 'الحساب ده متوقف، كلّم المشرف',
+        net: 'مفيش نت. النت مطلوب عند الدخول بس', store: 'ذاكرة المتصفح ممتلئة أو التصفح خاص', cancel: '',
+      }[error] ?? 'حصلت مشكلة، جرّب تاني');
+      return;
+    }
+    document.activeElement?.blur();
+    navigator.storage?.persist?.();
+    enter();
+    if (me.get().role !== 'rep') return;
+    await sync();
+    if (before && !isBlank()) notice('رجعت كل بياناتك');
+  };
+}
 
 /** مبيعاتي تفتح دائماً على اليوم، سواء بالزر أو بالسحب. */
 function openTab(tab) {
@@ -657,7 +828,6 @@ function openTab(tab) {
 // ---- السحب يمين وشمال بين الشاشات ----
 // الشاشة القديمة تبقى في مكانها تحت الإصبع حتى ينتهي السحب، والجديدة تُرسم بجانبها.
 
-const TABS = ['sell', 'cash', 'report'];
 let touch = null; // إصبع نزل ولم يتحدد اتجاهه بعد
 let swipe = null; // سحب بدأ فعلاً
 
@@ -755,15 +925,19 @@ ready.forEach((image) => image.decode?.().catch(() => {}));
 // يوم جديد بدأ والتطبيق مفتوح: يبدأ العدّ من صفر.
 let openedOn = new Date();
 function checkNewDay() {
-  if (document.hidden || swipe || sameDay(openedOn, new Date())) return;
+  if (document.hidden || swipe || !inside() || sameDay(openedOn, new Date())) return;
+  // المشرف الفاتح على «النهارده» ينتقل لليوم الجديد.
+  if (sameDay(state.date, openedOn)) state.date = new Date();
   openedOn = new Date();
   state.pastDay = null;
   render();
 }
 let leftAt = 0;
 document.addEventListener('visibilitychange', () => {
+  if (!inside()) return;
   settle();
   if (document.hidden) {
+    if (me.get()?.role === 'rep' && waiting()) sync(true);
     leftAt = Date.now();
     // كل فتحة تبدأ بدون اختيار، إلا لو العدد مكتوب ولم يُضف بعد.
     if (!state.count && (state.unit || state.size)) {
@@ -773,15 +947,21 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   checkNewDay();
+  pull();
   // لو طال الغياب يرجع التسجيل لليوم الحالي حتى لا يُنسى على يوم فات.
   if (state.pastDay && Date.now() - leftAt > 5 * 60000) { state.pastDay = null; render(); }
 });
 setInterval(checkNewDay, 20000);
+addEventListener('online', pull);
+// المشرف يتابع لحظة بلحظة، والمندوب يحاول فقط لو فيه شيء لم يصل.
+setInterval(() => { if (!document.hidden && me.get() && inside() && (me.get().role === 'boss' || waiting())) pull(); }, 20000);
 
 /** على الآيفون يجب التثبيت أولاً: بيانات Safari لا تنتقل للتطبيق المثبّت. */
 function installGuide() {
   const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!IPHONE || installed) return;
+  // التسجيل يكون من التطبيق المثبّت، ومن له أرقام في Safari يفضل يوصل لها.
+  const canSkip = Boolean(me.get()) || !isBlank();
   const step = (path, text) => `<li><i>${icon(path)}</i><span>${text}</span></li>`;
   const box = $('#install');
   box.innerHTML = `<div><img src="img/logo.png" alt="صحتك"><h1>ثبّت مبيعات صحتك</h1>
@@ -789,9 +969,9 @@ function installGuide() {
     <ol>${step('<path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>', 'من <b>Safari</b> دوس زرار <b>المشاركة</b>. لو مش ظاهر، دوس <b>•••</b> الأول')}
       ${step('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/>', 'انزل بالقايمة واختار <b>إضافة إلى الشاشة الرئيسية</b>')}
       ${step('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 'دوس <b>إضافة</b>، وافتح التطبيق من الأيقونة')}</ol>
-    <button class="link">تجربة سريعة بدون تثبيت</button></div>`;
+    ${canSkip ? '<button class="link">افتح من غير تثبيت</button>' : ''}</div>`;
   box.hidden = false;
-  $('button', box).onclick = () => { box.hidden = true; };
+  if (canSkip) $('button', box).onclick = () => { box.hidden = true; };
 }
 
 // لوحة المفاتيح تغطي زر الإضافة، فنرفع الشاشة حتى يظهر كاملاً فوقها.
@@ -813,6 +993,6 @@ if (view) {
 }
 addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 4), { passive: true });
 
-render();
+if (me.get() || !isBlank()) enter(); else showLogin();
 installGuide();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

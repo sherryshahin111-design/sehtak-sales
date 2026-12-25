@@ -1,4 +1,6 @@
 // الحسابات والحفظ. نفس قواعد نسخة الأندرويد.
+import { store } from './store.js';
+
 export const PACKS_PER_CARTON = 2;
 
 export const SIZES = { quarter: 'ربع', half: 'نص', riyal: 'ريال' };
@@ -97,17 +99,20 @@ const monthId = (d) => d.getFullYear() * 100 + d.getMonth() + 1;
 
 function read(key, parse) {
   let rows = [];
-  try { rows = JSON.parse(localStorage.getItem(key)) || []; } catch { /* خانة تالفة */ }
+  try { rows = JSON.parse(store.getItem(key)) || []; } catch { /* خانة تالفة */ }
   return rows.map((row) => parse(String(row).split(','))).filter(Boolean);
 }
 
 function write(key, rows) {
-  if (rows.length) localStorage.setItem(key, JSON.stringify(rows));
-  else localStorage.removeItem(key);
+  if (rows.length) store.setItem(key, JSON.stringify(rows));
+  else store.removeItem(key);
 }
 
-const savedMonths = (prefix) => Object.keys(localStorage)
+export const savedMonths = (prefix) => store.keys()
   .map((key) => key.match(`^${prefix}(\\d{6})$`)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b);
+
+/** يُبلَّغ بعد كل تغيير يعمله صاحب الجوال. */
+export const hooks = { changed: () => {} };
 
 function box(prefix, parse, format) {
   const months = new Map();
@@ -115,7 +120,9 @@ function box(prefix, parse, format) {
     if (!months.has(id)) months.set(id, read(prefix + id, parse));
     return months.get(id);
   };
-  const save = (id) => write(prefix + id, load(id).map(format));
+  const save = (id) => { write(prefix + id, load(id).map(format)); hooks.changed(); };
+  // بعد دمج الأرقام تتبدل القائمة، فنبحث عن السطر بمحتواه.
+  const find = (id, item) => { const i = load(id).indexOf(item); return i >= 0 ? i : load(id).findIndex((x) => format(x) === format(item)); };
   return {
     month: (d) => [...load(monthId(d))],
     day: (d) => load(monthId(d)).filter((x) => sameDay(x.time, d)),
@@ -126,7 +133,7 @@ function box(prefix, parse, format) {
     },
     remove(item) {
       const id = monthId(item.time);
-      const i = load(id).indexOf(item);
+      const i = find(id, item);
       if (i >= 0) { load(id).splice(i, 1); save(id); }
       return i;
     },
@@ -140,6 +147,9 @@ function box(prefix, parse, format) {
       months.set(id, load(id).filter((x) => !sameDay(x.time, d)));
       save(id);
     },
+    raw: (id) => load(id).map(format),
+    put(id, rows) { months.set(id, rows.map((row) => parse(row.split(','))).filter(Boolean)); write(prefix + id, load(id).map(format)); },
+    forget: () => months.clear(),
     rows: () => savedMonths(prefix).flatMap((id) => load(id).map(format)),
     parse: (rows) => rows.map((row) => parse(String(row).split(','))).filter(Boolean),
     /** يضيف الناقص فقط، والموجود لا يتكرر ولا يُمس. يعيد عدد ما أُضيف. */
@@ -193,7 +203,7 @@ export const cash = box(
 
 export function firstMonth() {
   let first = monthId(new Date());
-  for (const key of Object.keys(localStorage)) {
+  for (const key of store.keys()) {
     const m = /^(?:sales|cash)_(\d{6})$/.exec(key);
     if (m) first = Math.min(first, Number(m[1]));
   }
@@ -201,8 +211,8 @@ export function firstMonth() {
 }
 
 export const repName = {
-  get: () => localStorage.getItem('rep_name') || '',
-  set: (v) => localStorage.setItem('rep_name', v.trim()),
+  get: () => store.getItem('rep_name') || '',
+  set: (v) => store.setItem('rep_name', v.trim()),
 };
 
 /** يوضح للمشرف أن النقص حقيقي وليس نسياناً. فارغ لو فيه بيع وتحصيل. */
@@ -243,8 +253,8 @@ const APP = 'sehtak-sales';
 export const isBlank = () => !savedMonths('sales_').length && !savedMonths('cash_').length;
 
 export const backupTime = {
-  get: () => validTime(localStorage.getItem('backup_time')),
-  mark: () => { try { localStorage.setItem('backup_time', Date.now()); } catch { /* الذاكرة ممتلئة */ } },
+  get: () => validTime(store.getItem('backup_time')),
+  mark: () => { try { store.setItem('backup_time', Date.now()); } catch { /* الذاكرة ممتلئة */ } },
 };
 
 export const encodeBackup = () => JSON.stringify({

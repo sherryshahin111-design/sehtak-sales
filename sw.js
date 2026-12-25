@@ -1,8 +1,8 @@
 // يحفظ ملفات التطبيق على الجوال ليعمل بدون إنترنت.
 // عند وجود إنترنت تُحدَّث النسخة في الخلفية وتظهر في الفتحة التالية.
-const CACHE = 'sehtak-sales-v27';
+const CACHE = 'sehtak-sales-v28';
 const FILES = [
-  './', 'style.css', 'logic.js', 'report.js', 'app.js', 'manifest.webmanifest',
+  './', 'style.css', 'logic.js', 'report.js', 'app.js', 'boss.js', 'cloud.js', 'store.js', 'teamreport.js', 'manifest.webmanifest',
   'img/logo.png', 'img/hero.jpg', 'img/tile_carton.jpg', 'img/tile_pack.jpg',
   'img/tile_quarter.jpg', 'img/tile_half.jpg', 'img/tile_riyal.jpg',
   'img/icon-180.png', 'img/icon-192.png',
@@ -43,6 +43,22 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('sehtak-sales-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
+});
+
+// إشعار المشرف بالمندوب الجديد، حتى والتطبيق مقفول.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch { /* إشعار بدون نص */ }
+  event.waitUntil(self.registration.showNotification(data.title || 'مبيعات صحتك', {
+    body: data.body || 'مندوب جديد سجّل في التطبيق', icon: 'img/icon-192.png', badge: 'img/icon-192.png', lang: 'ar', dir: 'rtl',
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    return open ? open.focus() : self.clients.openWindow(self.registration.scope);
+  })());
 });
 
 self.addEventListener('fetch', (event) => {

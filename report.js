@@ -19,7 +19,7 @@ const GLYPHS = {
   6: [1120, 135], 7: [1315, 121], 8: [1496, 139], 9: [1695, 135], ',': [1890, 70], '.': [2020, 60],
 };
 
-const loadImage = (src) => new Promise((ok, fail) => {
+export const loadImage = (src) => new Promise((ok, fail) => {
   const image = new Image();
   image.onload = () => ok(image);
   image.onerror = fail;
@@ -27,7 +27,7 @@ const loadImage = (src) => new Promise((ok, fail) => {
 });
 
 let fonts;
-const loadFonts = () => {
+export const loadFonts = () => {
   fonts ??= Promise.all([400, 600, 700].map(async (weight) => {
     const face = new FontFace('Readex', `url(img/readex-${weight}.woff2)`, { weight: String(weight) });
     document.fonts.add(await face.load());
