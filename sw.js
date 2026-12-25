@@ -1,8 +1,8 @@
 // يحفظ ملفات التطبيق على الجوال ليعمل بدون إنترنت.
 // عند وجود إنترنت تُحدَّث النسخة في الخلفية وتظهر في الفتحة التالية.
-const CACHE = 'sehtak-sales-v30';
+const CACHE = 'sehtak-sales-v31';
 const FILES = [
-  './', 'style.css', 'logic.js', 'report.js', 'app.js', 'boss.js', 'cloud.js', 'store.js', 'teamreport.js', 'manifest.webmanifest',
+  './', 'style.css', 'logic.js', 'report.js', 'app.js', 'boss.js', 'pdf.js', 'cloud.js', 'store.js', 'teamreport.js', 'manifest.webmanifest',
   'img/logo.png', 'img/hero.jpg', 'img/tile_carton.jpg', 'img/tile_pack.jpg',
   'img/tile_quarter.jpg', 'img/tile_half.jpg', 'img/tile_riyal.jpg',
   'img/icon-180.png', 'img/icon-192.png',

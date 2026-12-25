@@ -132,14 +132,14 @@ export function bossScreens(ui) {
     const mine = ++shot;
     const pane = ui.screen();
     // الصورة تُجهَّز قبل الضغط، لأن الآيفون لا يسمح بالمشاركة بعد انتظار.
-    drawTeam(data, state.byMonth, state.date).then((file) => {
+    drawTeam(data, state.byMonth, state.date).then((files) => {
       if (mine !== shot || !pane.isConnected) return;
       if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(file);
+      url = URL.createObjectURL(files.png);
       $('.team-shot', pane).innerHTML = `<img src="${url}" alt="تقرير الفريق">`;
       const send = $('#send', pane);
       send.disabled = false;
-      send.onclick = () => ui.share(file, url);
+      send.onclick = () => ui.sendAs(files);
     }).catch(() => notice('تعذّر تجهيز الصورة، حاول مرة أخرى'));
   }
 

@@ -21,6 +21,8 @@ const ICON = {
   right: icon('<path d="M9 5l7 7-7 7"/>'),
   down: icon('<path d="M7 10l5 5 5-5"/>'),
   left: icon('<path d="M15 5l-7 7 7 7"/>'),
+  photo: icon('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.500" cy="9.500" r="1.800"/><path d="M4 17.500l5-4.500 4 3.500 3-2.500 4.500 4"/>'),
+  file: icon('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>'),
   chat: icon('<path d="M4 20l1.300-4A8 8 0 1 1 8.500 19z"/>'),
   cloud: icon('<path d="M7 18a4.500 4.500 0 0 1-.5-9 6 6 0 0 1 11.500 1.500A3.800 3.800 0 0 1 17.500 18zM9.500 13.500l2 2 3.500-3.800"/>'),
   safe: icon('<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/>'),
@@ -563,16 +565,27 @@ function openBackup() {
   };
 }
 
-async function share(file, url) {
+async function share(file) {
   try {
     if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
     else {
+      const url = URL.createObjectURL(file);
       Object.assign(document.createElement('a'), { href: url, download: file.name }).click();
-      notice('تم حفظ الصورة، أرسلها من واتساب');
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      notice('اتحفظ الملف، ابعته من واتساب');
     }
   } catch (e) {
     if (e.name !== 'AbortError') notice('لم تتم المشاركة، حاول مرة أخرى');
   }
+}
+
+/** صورة أو PDF. المشاركة تبدأ من نفس الضغطة، وإلا يرفضها الآيفون. */
+function sendAs({ png, pdf }) {
+  ask(`<h2>تبعته إزاي؟</h2><div class="kinds"><button value="" data-kind="png">${ICON.photo}<b>صورة</b><small>تتشاف على طول</small></button>
+    <button value="" data-kind="pdf">${ICON.file}<b>PDF</b><small>للحفظ والطباعة</small></button></div>
+    <button class="link" value="">إلغاء</button>`);
+  $('[data-kind=png]').onclick = () => { share(png); };
+  $('[data-kind=pdf]').onclick = () => { share(pdf); };
 }
 
 async function openReport() {
@@ -584,15 +597,15 @@ async function openReport() {
     <p class="hint">اختار واتساب من القايمة، وبعدها اسم المشرف.</p>`;
   sheet.hidden = false;
   document.body.style.overflow = 'hidden';
-  let file;
+  let files;
   let url;
   const draw = async () => {
     $('#share').disabled = true;
     if ($('#name')) $('#name').textContent = repName.get() ? `المندوب: ${repName.get()} (تعديل)` : 'أضف اسمك عشان يظهر في التقرير';
     // الصورة تُجهَّز قبل الضغط، لأن الآيفون لا يسمح بالمشاركة بعد انتظار.
-    file = await drawReport(byMonth, date);
+    files = await drawReport(byMonth, date);
     if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(file);
+    url = URL.createObjectURL(files.png);
     $('.shot', sheet).innerHTML = `<img src="${url}" alt="صورة التقرير">`;
     $('#share').disabled = false;
   };
@@ -612,7 +625,7 @@ async function openReport() {
       try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
     };
   }
-  $('#share').onclick = () => share(file, url);
+  $('#share').onclick = () => sendAs(files);
   try { await draw(); } catch { notice('تعذّر تجهيز الصورة، حاول مرة أخرى'); }
 }
 
@@ -643,7 +656,7 @@ frame.addEventListener('click', (event) => {
   render();
 });
 
-const boss = bossScreens({ $, ICON, state, render, notice, ask, pickDay, sceneTop, drawScene, closeSheet, share, leave, screen: () => screen, redraw });
+const boss = bossScreens({ $, ICON, state, render, notice, ask, pickDay, sceneTop, drawScene, closeSheet, sendAs, leave, screen: () => screen, redraw });
 // عند تدوير الجوال أو تغيّر المقاس، وليس أثناء الكتابة.
 addEventListener('resize', () => {
   if (inside() && !['count', 'money'].includes(document.activeElement?.id)) render();

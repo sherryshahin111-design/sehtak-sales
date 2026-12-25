@@ -1,4 +1,5 @@
 // يرسم تقرير المشرف كصورة، بنفس محتوى نسخة الأندرويد.
+import { bothFiles, stamp } from './pdf.js';
 import {
   cash, formatMoney, fullDay, monthName, repName, sales, statusText, sumCash, totals,
 } from './logic.js';
@@ -202,7 +203,6 @@ export async function drawReport(byMonth, date) {
   slabs.forEach((draw) => draw());
   words.forEach((draw) => draw());
 
-  const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
-  const stamp = `${date.getFullYear()}-${date.getMonth() + 1}${byMonth ? '' : `-${date.getDate()}`}`;
-  return new File([blob], `sehtak-report-${stamp}.png`, { type: 'image/png' });
+  const who = repName.get().replace(/[^\p{L}\p{M}\p{N} ]/gu, '').trim();
+  return bothFiles(canvas, `تقرير ${who || 'المبيعات'} ${stamp(date, byMonth)}`);
 }

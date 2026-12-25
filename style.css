@@ -368,3 +368,10 @@ dialog .pin { font-size: 40px; font-weight: 900; letter-spacing: 6px; text-align
   #login #why { font-size: 15px; min-height: 46px; margin-bottom: 8px; }
   #login .field { height: 52px; margin-bottom: 10px; }
 }
+
+.kinds { display: flex; gap: 12px; margin: 16px 0 6px; }
+.kinds button { flex: 1; min-width: 0; padding: 18px 8px 14px; border-radius: 20px; background: #2a2145; border: 1px solid rgba(181, 155, 255, .45); display: grid; justify-items: center; gap: 4px; }
+.kinds button:active { background: #3a2d63; }
+.kinds svg { width: 38px; height: 38px; color: #cdb9ff; }
+.kinds b { font-size: 21px; font-weight: 800; }
+.kinds small { font-size: 14px; color: #c9c4d8; }

@@ -1,5 +1,6 @@
 // صورة تقرير الفريق: الإجمالي وجدول كل المناديب.
 import { formatMoney, fullDay, monthName } from './logic.js';
+import { bothFiles, stamp } from './pdf.js';
 import { loadFonts, loadImage } from './report.js';
 
 const W = 540;
@@ -70,7 +71,5 @@ export async function drawTeam(data, byMonth, date) {
   put(['الكل', String(data.t.cartons), String(data.t.packs), data.t.text, formatMoney(data.cash)], y + 28, 20, ['#fff', '#fff', '#fff', '#ffe08a', '#4fe39a']);
   text('تطبيق مبيعات صحتك', W / 2, H - 20, 14, '#a9a3bb', { weight: 400 });
 
-  const blob = await new Promise((ok) => { canvas.toBlob(ok, 'image/png'); });
-  const stamp = `${date.getFullYear()}-${date.getMonth() + 1}${byMonth ? '' : `-${date.getDate()}`}`;
-  return new File([blob], `sehtak-team-${stamp}.png`, { type: 'image/png' });
+  return bothFiles(canvas, `تقرير الفريق ${stamp(date, byMonth)}`);
 }
