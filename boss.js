@@ -103,12 +103,7 @@ export function bossScreens(ui) {
     bindRemind(missing);
     $('#out').onclick = ui.leave;
     if ($('#bell')) {
-      $('#bell').onclick = async () => {
-        let error;
-        try { error = await startPush(); } catch { error = 'net'; }
-        ui.redraw();
-        notice(!error ? 'تمام، هيوصلك إشعار باسم كل مندوب جديد' : error === 'denied' ? 'الإشعارات مقفولة. افتحها من إعدادات الجوال' : 'ماتفعّلتش، جرّب تاني والنت شغال');
-      };
+      $('#bell').onclick = () => told(startPush());
     }
   }
 
@@ -205,11 +200,25 @@ export function bossScreens(ui) {
     net: 'مفيش نت، جرّب تاني', auth: 'ادخل تاني باسمك وأرقامك',
   }[error] || 'حصلت مشكلة، راجع البيانات وجرّب تاني');
 
-  /** بعد دخول جديد: لو الإذن موجود من قبل يرجع الإشعار وحده. */
-  async function wake() {
-    if (!canPush() || Notification.permission !== 'granted') return;
-    try { await startPush(); } catch { return; }
+  /** نتيجة التفعيل. الإذن نفسه يُطلب في لحظة الضغط، وإلا يرفضه الآيفون. */
+  async function told(job) {
+    let error;
+    try { error = await job; } catch { error = 'net'; }
     ui.redraw();
+    notice(!error ? 'تمام، هيوصلك إشعار باسم كل مندوب جديد' : error === 'denied' ? 'الإشعارات مقفولة. افتحها من إعدادات الجوال' : 'ماتفعّلتش، جرّب تاني والنت شغال');
+  }
+
+  /** بعد كل دخول: يسأل عن الإشعار، ولو الإذن موجود من قبل يرجع وحده. */
+  async function wake() {
+    if (!canPush() || Notification.permission === 'denied') return;
+    if (Notification.permission === 'granted') {
+      try { await startPush(); } catch { return; }
+      ui.redraw();
+      return;
+    }
+    ask(`<h2>إشعار المندوب الجديد</h2><p>نبعتلك إشعار لما مندوب جديد يسجّل؟<br>دوس «موافق»، وبعدها «سماح».</p>
+      <div class="acts"><button value="">بعدين</button><button class="ok" value="ok">موافق</button></div>`);
+    $('#dialog .ok').onclick = () => { told(startPush()); };
   }
 
   return { wake, team: teamScreen, reps: repsScreen, trep: reportScreen, refresh, who: () => me.get()?.name };
