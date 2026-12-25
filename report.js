@@ -155,11 +155,12 @@ export async function drawReport(byMonth, date) {
     y += 108;
   };
   // المنتجات على قواعدها الزجاج، والصافي تحتها. الخلفية صورة بعرض التقرير تبدأ من خلف العنوان.
-  const scene = (part, top, z = 1) => {
+  const scene = (part) => {
+    const top = y - 58;
     slabs.push(() => {
       const image = images[part];
       c.globalCompositeOperation = 'lighten';
-      c.drawImage(image, (W - W * z) / 2, top, W * z, (image.height / 2) * z);
+      c.drawImage(image, 0, top, image.width / 2, image.height / 2);
       c.globalCompositeOperation = 'source-over';
     });
   };
@@ -177,22 +178,21 @@ export async function drawReport(byMonth, date) {
       }
     });
   };
-  // مبيعات اليوم أصغر من الإجمالي، فيبان الفرق بينهما من أول نظرة.
-  const SMALL = 0.8;
+  // مبيعات اليوم والإجمالي بنفس الحجم، فالكرتون تحت الكرتون والشدة تحت الشدة.
   const sold = (t) => {
     const both = t.cartons && t.packs;
-    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 140, both ? 176 : 352, SMALL);
-    scene(both ? 'both' : t.cartons ? 'carton' : 'pack', y - 47, SMALL);
-    if (t.cartons) add('carton', t.cartons, 375.6);
-    if (t.packs) add('pack', t.packs, 164.4);
-    y += 169;
+    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 176, both ? 220 : 440);
+    scene(both ? 'both' : t.cartons ? 'carton' : 'pack');
+    if (t.cartons) add('carton', t.cartons, 402);
+    if (t.packs) add('pack', t.packs, 138);
+    y += 215;
   };
   const total = (t) => {
-    scene('total', y - 58);
+    scene('total');
     figure('carton', String(t.cartons), 402, y + 176, 220);
     figure('pack', String(t.packs), 138, y + 176, 220);
-    figure('net', t.text, W / 2, y + 425, 344);
-    y += 490;
+    figure('net', t.text, W / 2, y + 405, 304, 0.88);
+    y += 462;
   };
 
   // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل. واليوم بدون بيع مكتوب في السطر الذي فوق.
@@ -227,14 +227,13 @@ export async function drawReport(byMonth, date) {
     }
     y += 134;
   } else nothing('لا يوجد تحصيل');
-  text('تطبيق مبيعات صحتك', W / 2, y + 42, 16, { weight: 400, color: '#a9a3bb' });
 
   canvas.width = W * 2;
-  canvas.height = (y + 62) * 2;
+  canvas.height = (y + 35) * 2;
   c.scale(2, 2);
   c.direction = 'rtl';
   c.fillStyle = '#08080d';
-  c.fillRect(0, 0, W, y + 62);
+  c.fillRect(0, 0, W, y + 35);
   c.drawImage(images.head, 0, 0, W, images.head.height / 2);
   slabs.forEach((draw) => draw());
   words.forEach((draw) => draw());
