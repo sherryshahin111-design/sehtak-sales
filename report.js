@@ -126,19 +126,19 @@ export async function drawReport(byMonth, date) {
 
   // الرأس: الاسم والتاريخ.
   const info = (label, value, x, max, color) => {
-    text(label, x, 212, 17, { weight: 400, color: '#e4dcff' });
-    text(value, x, 237, 21, { color, max });
+    text(label, x, 140, 17, { weight: 400, color: '#e4dcff' });
+    text(value, x, 165, 21, { color, max });
   };
   const when = [byMonth ? 'الشهر' : 'التاريخ', byMonth ? monthName(date) : fullDay(date)];
   if (name) {
     info('المندوب', name, 400, 212, '#fff');
     info(...when, 154, 240, '#ffe08f');
-    rule(283, 195, 47, 0.35);
+    rule(283, 123, 47, 0.35);
   } else {
     info(...when, W / 2, 460, '#ffe08f');
   }
 
-  let y = 255;
+  let y = 183;
   if (status) {
     text(status, W / 2, y + 44, 19, { weight: 600, color: GOLD, max: W - 48 });
     y += 36;
@@ -181,18 +181,18 @@ export async function drawReport(byMonth, date) {
   const SMALL = 0.8;
   const sold = (t) => {
     const both = t.cartons && t.packs;
-    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 147, both ? 176 : 352, SMALL);
+    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 140, both ? 176 : 352, SMALL);
     scene(both ? 'both' : t.cartons ? 'carton' : 'pack', y - 47, SMALL);
     if (t.cartons) add('carton', t.cartons, 375.6);
     if (t.packs) add('pack', t.packs, 164.4);
-    y += 180;
+    y += 169;
   };
   const total = (t) => {
     scene('total', y - 58);
-    figure('carton', String(t.cartons), 402, y + 185, 220);
-    figure('pack', String(t.packs), 138, y + 185, 220);
-    figure('net', t.text, W / 2, y + 442, 344);
-    y += 525;
+    figure('carton', String(t.cartons), 402, y + 176, 220);
+    figure('pack', String(t.packs), 138, y + 176, 220);
+    figure('net', t.text, W / 2, y + 425, 344);
+    y += 490;
   };
 
   // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل. واليوم بدون بيع مكتوب في السطر الذي فوق.
@@ -235,7 +235,7 @@ export async function drawReport(byMonth, date) {
   c.direction = 'rtl';
   c.fillStyle = '#08080d';
   c.fillRect(0, 0, W, y + 62);
-  c.drawImage(images.head, 0, 0, W, 300);
+  c.drawImage(images.head, 0, 0, W, images.head.height / 2);
   slabs.forEach((draw) => draw());
   words.forEach((draw) => draw());
 
