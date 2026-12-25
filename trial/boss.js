@@ -27,6 +27,10 @@ export const phoneDigits = (text) => {
   return /^05\d{8}$/.test(d) ? `966${d.slice(1)}` : /^01\d{9}$/.test(d) ? `20${d.slice(1)}` : d;
 };
 
+// "عبد الرحمن" و"أبو بكر" اسم واحد.
+const JOINED = ['عبد', 'أبو', 'ابو', 'ابن', 'بن', 'آل', 'ال'];
+export const fullName = (name) => name.trim().split(/\s+/).filter((w) => w.length > 1 && !JOINED.includes(w)).length >= 3;
+
 export function bossScreens(ui) {
   const { $, ICON, state, render, notice, ask, pickDay } = ui;
   const now = () => new Date();
@@ -200,14 +204,14 @@ export function bossScreens(ui) {
   }
 
   async function addRep() {
-    const wait = ask(`<h2>مندوب جديد</h2><input class="field" id="rep" maxlength="30" autocomplete="off" placeholder="الاسم" aria-label="اسم المندوب">
+    const wait = ask(`<h2>مندوب جديد</h2><input class="field" id="rep" maxlength="30" autocomplete="off" placeholder="الاسم الثلاثي" aria-label="اسم المندوب">
       <input class="field" id="wa" inputmode="tel" dir="ltr" maxlength="20" autocomplete="off" placeholder="رقم الواتساب (اختياري)" aria-label="رقم الواتساب">
       <div class="acts"><button type="button" id="no">إلغاء</button><button class="ok" value="ok">إضافة</button></div>`);
     const [name, wa] = [$('#rep'), $('#wa')];
     $('#no').onclick = () => $('#dialog').close('');
     if (!(await wait)) return;
     const phone = phoneDigits(wa.value);
-    if (name.value.trim().length < 2) { notice('اكتب اسم المندوب'); return; }
+    if (!fullName(name.value)) { notice('لازم الاسم ثلاثي، زي: أحمد محمد علي'); return; }
     if (phone && (phone.length < 9 || phone.length > 15)) { notice('رقم الواتساب مش كامل'); return; }
     const a = await bossCall('rep_add', { p_name: name.value, p_phone: phone });
     if (a.error) { problem(a.error); return; }
