@@ -213,7 +213,7 @@ export async function drawReport(byMonth, date) {
     y += 36;
     slab('cash', 24, y);
     const column = (label, value, x, h, max) => {
-      text(label, x, y + 51.5, 18, { weight: 600 });
+      text(label, x, y + 41, 22);
       amount(formatMoney(value), 'ريال', x, y + 89.5 - h / 2, h, 20, max);
     };
     if (byMonth) column('إجمالي الشهر', monthCash, W / 2, 66, 440);
