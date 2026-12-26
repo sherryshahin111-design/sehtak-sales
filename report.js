@@ -145,9 +145,9 @@ export async function drawReport(byMonth, date) {
   }
 
   const heading = (title, note = '') => {
-    text(title, W - 28, y + 62, 24, { weight: 600, align: 'right' });
-    if (note) text(note, 28, y + 62, 16.5, { weight: 400, color: '#cfc4ee', align: 'left' });
-    y += 68;
+    text(title, W - 28, y + 50, 24, { weight: 600, align: 'right' });
+    if (note) text(note, 28, y + 50, 16.5, { weight: 400, color: '#cfc4ee', align: 'left' });
+    y += 56;
   };
   const nothing = (message) => {
     slab('empty', 24, y + 24);
@@ -179,20 +179,27 @@ export async function drawReport(byMonth, date) {
     });
   };
   // مبيعات اليوم والإجمالي بنفس الحجم، فالكرتون تحت الكرتون والشدة تحت الشدة.
+  const sale = (part, value, x, middle, max) => {
+    const unit = part === 'pack' ? 'شدة' : 'كرتون', uw = measure(unit, 23, 600), room = max - uw - 8;
+    const wide = Math.min(room, [...value].length * 28.4 - 1);
+    const left = x - (uw + 8 + wide) / 2;
+    text(unit, left, middle + 13, 23, { weight: 600, align: 'left', color: part === 'pack' ? '#d9c0ff' : '#a5eef6' });
+    figure(part, value, left + uw + 8 + wide / 2, middle, room);
+  };
   const sold = (t) => {
     const both = t.cartons && t.packs;
-    const add = (part, count, x) => figure(part, String(count), both ? x : W / 2, y + 176, both ? 220 : 440);
+    const add = (part, count, x) => sale(part, String(count), both ? x : W / 2, y + 176, both ? 236 : 440);
     scene(both ? 'both' : t.cartons ? 'carton' : 'pack');
     if (t.cartons) add('carton', t.cartons, 402);
     if (t.packs) add('pack', t.packs, 138);
-    y += 215;
+    y += 189;
   };
   const total = (t) => {
     scene('total');
-    figure('carton', String(t.cartons), 402, y + 176, 220);
-    figure('pack', String(t.packs), 138, y + 176, 220);
-    figure('net', t.text, W / 2, y + 405, 304, 0.88);
-    y += 462;
+    sale('carton', String(t.cartons), 402, y + 176, 236);
+    sale('pack', String(t.packs), 138, y + 176, 236);
+    figure('net', t.text, W / 2, y + 379, 304, 0.88);
+    y += 436;
   };
 
   // ما بيع في اليوم كما هو، كرتون أو شدة، بدون تحويل. واليوم بدون بيع مكتوب في السطر الذي فوق.
@@ -210,7 +217,7 @@ export async function drawReport(byMonth, date) {
 
   heading('التحصيل');
   if (monthCash) {
-    y += 36;
+    y += 26;
     slab('cash', 24, y);
     const column = (label, value, x, h, max) => {
       text(label, x, y + 41, 22);
@@ -229,11 +236,11 @@ export async function drawReport(byMonth, date) {
   } else nothing('لا يوجد تحصيل');
 
   canvas.width = W * 2;
-  canvas.height = (y + 35) * 2;
+  canvas.height = (y + 29) * 2;
   c.scale(2, 2);
   c.direction = 'rtl';
   c.fillStyle = '#08080d';
-  c.fillRect(0, 0, W, y + 35);
+  c.fillRect(0, 0, W, y + 29);
   c.drawImage(images.head, 0, 0, W, images.head.height / 2);
   slabs.forEach((draw) => draw());
   words.forEach((draw) => draw());
