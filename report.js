@@ -180,15 +180,13 @@ export async function drawReport(byMonth, date) {
   };
   // مبيعات اليوم والإجمالي بنفس الحجم، فالكرتون تحت الكرتون والشدة تحت الشدة.
   const sale = (part, value, x, middle, max) => {
-    const unit = part === 'pack' ? 'شدة' : 'كرتون', uw = measure(unit, 23, 600), room = max - uw - 8;
-    const wide = Math.min(room, [...value].length * 28.4 - 1);
-    const left = x - (uw + 8 + wide) / 2;
-    text(unit, left, middle + 13, 23, { weight: 600, align: 'left', color: part === 'pack' ? '#d9c0ff' : '#a5eef6' });
-    figure(part, value, left + uw + 8 + wide / 2, middle, room);
+    const wide = Math.min(max, [...value].length * 28.4 - 1);
+    figure(part, value, x, middle, max);
+    text(part === 'pack' ? 'شدة' : 'كرتون', x - wide / 2 - 8, middle + 13, 23, { weight: 600, align: 'right', color: part === 'pack' ? '#d9c0ff' : '#a5eef6' });
   };
   const sold = (t) => {
     const both = t.cartons && t.packs;
-    const add = (part, count, x) => sale(part, String(count), both ? x : W / 2, y + 176, both ? 236 : 440);
+    const add = (part, count, x) => sale(part, String(count), both ? x : W / 2, y + 176, both ? 142 : 300);
     scene(both ? 'both' : t.cartons ? 'carton' : 'pack');
     if (t.cartons) add('carton', t.cartons, 402);
     if (t.packs) add('pack', t.packs, 138);
@@ -196,8 +194,8 @@ export async function drawReport(byMonth, date) {
   };
   const total = (t) => {
     scene('total');
-    sale('carton', String(t.cartons), 402, y + 176, 236);
-    sale('pack', String(t.packs), 138, y + 176, 236);
+    sale('carton', String(t.cartons), 402, y + 176, 142);
+    sale('pack', String(t.packs), 138, y + 176, 142);
     figure('net', t.text, W / 2, y + 379, 304, 0.88);
     y += 436;
   };
