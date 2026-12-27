@@ -405,3 +405,33 @@ dialog .pin { font-size: 40px; font-weight: 900; letter-spacing: 6px; text-align
 .shut small { color: #b9d9c8; }
 .asks button, .shut button { flex: none; min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--violet); color: #fff; font-size: 16px; font-weight: 800; }
 .asks button:disabled, .shut button:disabled { opacity: .5; }
+
+/* زر اللغة "ع | EN" */
+.lang { position: absolute; left: 7px; top: calc(6px + var(--top)); z-index: 3; display: flex; padding: 2px; border-radius: 17px; background: rgba(20, 14, 42, .82); border: 1px solid rgba(181, 155, 255, .45); }
+.lang::after { content: ""; position: absolute; inset: -7px -6px -9px; }
+.lang b { width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center; font-size: 12.5px; font-weight: 800; color: #cfc4ee; }
+.lang b:last-child { font-size: 16px; padding-bottom: 4px; }
+.lang .on { background: #7446dd; color: #fff; }
+#login .lang { left: 0; top: -4px; }
+#install .lang { left: 16px; top: calc(16px + var(--top)); }
+
+/* الإنجليزي: من الشمال لليمين */
+[dir=ltr] .period .glass svg, [dir=ltr] .months button svg, [dir=ltr] #sheet header button svg, [dir=ltr] #leave-login svg { transform: scaleX(-1); }
+[dir=ltr] .art text { direction: ltr; }
+[dir=ltr] .pill svg { margin-left: 0; margin-right: -4px; }
+[dir=ltr] .day-row.past .step { margin-left: 4px; margin-right: 0; }
+[dir=ltr] .money span { left: auto; right: 22px; }
+[dir=ltr] .line b { margin: 0 auto 0 0; }
+[dir=ltr] .line .grow { margin: 0 auto 0 0; }
+[dir=ltr] .cash-row b { margin: 0 0 0 auto; }
+[dir=ltr] .link svg { margin: 0 6px 0 0; }
+[dir=ltr] .day b { margin: 0 0 0 auto; text-align: right; }
+[dir=ltr] #login label { text-align: left; }
+[dir=ltr] #login #pin:placeholder-shown { direction: ltr; }
+[dir=ltr] #login #leave-login { right: auto; left: 0; }
+[dir=ltr] .remind { margin: 0 0 0 auto; }
+[dir=ltr] .rep p { text-align: right; }
+[dir=ltr] .row > :nth-child(3) span, [dir=ltr] .row:has(> :nth-child(3)) .tile span, [dir=ltr] .row .tile[data-size] span { font-size: 19px; }
+[dir=ltr] .line .tag { width: 68px; font-size: 15px; }
+[dir=ltr] #login .lang { left: auto; right: 0; }
+[dir=ltr] #install .lang { left: auto; right: 16px; }

@@ -1,8 +1,10 @@
 // شاشات المشرف: الفريق، والمناديب، والتقرير. يشوف فقط ولا يغيّر رقماً.
 import { bossCall, canPush, cloud, dayId, me, pullTeam, pushOn, startPush, team } from './cloud.js';
 import {
-  SIZES, countText, dayName, englishDigits, firstMonth, formatMoney, monthName, sameDay, sameMonth, sumCash, timeText, totals,
+  SIZES, englishDigits, firstMonth, formatMoney, sameDay, sameMonth, sumCash, totals,
 } from './logic.js';
+import * as arabic from './logic.js';
+import { L, countText, dayName, monthName, sizeName, timeText } from './lang.js';
 import { drawTeam } from './teamreport.js';
 
 export const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -25,8 +27,8 @@ export function ranking(date, byMonth) {
 
 /** كل بيع وتحصيل بوقته، والأحدث أولاً. */
 export const operations = (rows) => rows.flatMap((r) => [
-  ...r.list.map((x) => ({ name: r.name, time: x.time, tag: SIZES[x.size], unit: x.unit, text: countText(x.quantity, x.unit) })),
-  ...r.money.map((x) => ({ name: r.name, time: x.time, tag: 'تحصيل', unit: 'cash', text: `${formatMoney(x.halalas)} ريال` })),
+  ...r.list.map((x) => ({ name: r.name, time: x.time, tag: sizeName(x.size), unit: x.unit, text: countText(x.quantity, x.unit) })),
+  ...r.money.map((x) => ({ name: r.name, time: x.time, tag: L('تحصيل', 'Cash'), unit: 'cash', text: L(`${formatMoney(x.halalas)} ريال`, `${formatMoney(x.halalas)} SR`) })),
 ]).sort((a, b) => b.time - a.time);
 
 export const phoneDigits = (text) => {
@@ -36,7 +38,7 @@ export const phoneDigits = (text) => {
 
 export function bossScreens(ui) {
   const { $, ICON, state, render, notice, ask, pickDay } = ui;
-  const NONE = 'لسه مفيش مناديب.<br>كل مندوب يسجّل نفسه، ويظهر هنا لوحده';
+  const NONE = () => L('لسه مفيش مناديب.<br>كل مندوب يسجّل نفسه، ويظهر هنا لوحده', 'No reps yet.<br>Each rep registers and shows up here');
   const now = () => new Date();
 
   const top = () => {
@@ -44,10 +46,10 @@ export function bossScreens(ui) {
     const current = byMonth ? sameMonth(date, now()) : sameDay(date, now());
     const first = new Date(now().getFullYear() - 1, now().getMonth(), 1);
     const prev = byMonth ? new Date(date.getFullYear(), date.getMonth() - 1, 1) : new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
-    return `<div class="switch"><button data-month="" aria-pressed="${!byMonth}">يوم</button><button data-month="1" aria-pressed="${byMonth}">شهر</button></div>
-      <div class="period"><button class="glass" id="prev" aria-label="السابق" ${prev < first ? 'disabled' : ''}>${ICON.right}</button>
-        <button class="when" ${byMonth ? 'disabled' : ''}>${current ? `<small>${byMonth ? 'هذا الشهر' : 'النهارده'}</small>` : ''}${byMonth ? monthName(date) : dayName(date)}</button>
-        <button class="glass" id="next" aria-label="التالي" ${current ? 'disabled' : ''}>${ICON.left}</button></div>`;
+    return `<div class="switch"><button data-month="" aria-pressed="${!byMonth}">${L('يوم', 'Day')}</button><button data-month="1" aria-pressed="${byMonth}">${L('شهر', 'Month')}</button></div>
+      <div class="period"><button class="glass" id="prev" aria-label="${L('السابق', 'Previous')}" ${prev < first ? 'disabled' : ''}>${ICON.right}</button>
+        <button class="when" ${byMonth ? 'disabled' : ''}>${current ? `<small>${byMonth ? L('هذا الشهر', 'This month') : L('النهارده', 'Today')}</small>` : ''}${byMonth ? monthName(date) : dayName(date)}</button>
+        <button class="glass" id="next" aria-label="${L('التالي', 'Next')}" ${current ? 'disabled' : ''}>${ICON.left}</button></div>`;
   };
 
   const go = (date, byMonth = state.byMonth) => { Object.assign(state, { date, byMonth }); render(); refresh(); };
@@ -73,11 +75,11 @@ export function bossScreens(ui) {
   }
 
   const status = (data) => {
-    if (cloud.state === 'net') return `<p class="seen wait">مفيش نت${data ? `، دي أرقام ${sameDay(new Date(data.at), now()) ? '' : `${dayName(new Date(data.at))} `}${timeText(new Date(data.at))}` : ''}</p>`;
-    return data ? `<p class="seen">آخر تحديث ${timeText(new Date(data.at))}</p>` : '<p class="seen">بيجيب الأرقام...</p>';
+    if (cloud.state === 'net') return `<p class="seen wait">${L('مفيش نت', 'No internet')}${data ? `${L('، دي أرقام ', ', numbers from ')}${sameDay(new Date(data.at), now()) ? '' : `${dayName(new Date(data.at))} `}${timeText(new Date(data.at))}` : ''}</p>`;
+    return data ? `<p class="seen">${L(`آخر تحديث ${timeText(new Date(data.at))}`, `Updated ${timeText(new Date(data.at))}`)}</p>` : `<p class="seen">${L('بيجيب الأرقام...', 'Loading...')}</p>`;
   };
-  const title = (text) => `<header class="top"><img src="img/logo.png" alt="صحتك"><h1>${text}</h1></header>`;
-  const remind = (r) => `<button class="remind" data-remind="${r.id}">${ICON.chat}فكّره</button>`;
+  const title = (text) => `<header class="top"><img src="img/logo.png" alt="${L('صحتك', 'Sehtak')}"><h1>${text}</h1></header>`;
+  const remind = (r) => `<button class="remind" data-remind="${r.id}">${ICON.chat}${L('فكّره', 'Remind')}</button>`;
 
   function whatsapp(phone, text) {
     // من غير رقم يفتح واتساب ويختار الشخص بنفسه.
@@ -85,7 +87,8 @@ export function bossScreens(ui) {
   }
   const bindRemind = (rows) => ui.screen().querySelectorAll('[data-remind]').forEach((b) => {
     const r = rows.find((x) => x.id === b.dataset.remind);
-    const when = state.byMonth ? monthName(state.date) : sameDay(state.date, now()) ? 'النهارده' : `يوم ${dayName(state.date)}`;
+    // الرسالة للمندوب بالعربي دائماً.
+    const when = state.byMonth ? arabic.monthName(state.date) : sameDay(state.date, now()) ? 'النهارده' : `يوم ${arabic.dayName(state.date)}`;
     b.onclick = (e) => { e.stopPropagation(); whatsapp(r.phone, `السلام عليكم يا ${r.name}، ماتنساش تسجّل مبيعات ${when}`); };
   });
 
@@ -96,7 +99,7 @@ export function bossScreens(ui) {
   function openOperations() {
     const list = operations(ranking(state.date, false)?.rows || []);
     const sheet = $('#sheet');
-    sheet.innerHTML = `<header><button aria-label="رجوع">${ICON.right}</button><span>عمليات اليوم (${list.length})</span></header><div class="scroll">
+    sheet.innerHTML = `<header><button aria-label="${L('رجوع', 'Back')}">${ICON.right}</button><span>${L(`عمليات اليوم (${list.length})`, `Entries today (${list.length})`)}</span></header><div class="scroll">
       <p class="seen">${dayName(state.date)}</p>${opLines(list, true)}</div>`;
     sheet.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -108,7 +111,7 @@ export function bossScreens(ui) {
     const a = await bossCall('day_open', { p_id: r.id, p_day: day });
     if (a.error) { problem(a.error); return false; }
     await refresh();
-    notice(`اتفتح لـ${r.name}، ويقدر يعدّل دلوقتي`);
+    notice(L(`اتفتح لـ${r.name}، ويقدر يعدّل دلوقتي`, `Reopened for ${r.name}, who can edit now`));
     return true;
   }
   const dayOf = (id) => new Date(Math.floor(id / 10000), (Math.floor(id / 100) % 100) - 1, id % 100);
@@ -117,10 +120,10 @@ export function bossScreens(ui) {
   function closings(active) {
     const today = sameDay(state.date, now());
     const order = [...active].sort((a, b) => (b.shutAt || 0) - (a.shutAt || 0) || a.none - b.none);
-    return `<div class="logged"><b>${today ? 'قفّلوا اليوم' : 'قفّلوا اليوم ده'}</b><span>${active.filter((r) => r.shutAt).length} من ${active.length}</span></div>
+    return `<div class="logged"><b>${today ? L('قفّلوا اليوم', 'Closed the day') : L('قفّلوا اليوم ده', 'Closed this day')}</b><span>${active.filter((r) => r.shutAt).length}${L(` من ${active.length}`, ` of ${active.length}`)}</span></div>
       <div class="closings">${order.map((r) => (r.shutAt
-    ? `<div class="end on"><em>✓</em><div><b>${esc(r.name)}</b><small>${r.none ? 'مفيش بيع ولا تحصيل' : `${r.t.text} كرتون · ${formatMoney(r.cash)} ريال`}</small></div><time>${timeText(r.shutAt)}</time></div>`
-    : `<div class="end"><em></em><div><b>${esc(r.name)}</b><small>${r.none ? (today ? 'لسه ماسجّلش' : 'ماسجّلش') : today ? 'لسه شغال' : 'ماقفلش'}</small></div>${r.none ? remind(r) : ''}</div>`)).join('')}</div>`;
+    ? `<div class="end on"><em>✓</em><div><b>${esc(r.name)}</b><small>${r.none ? L('مفيش بيع ولا تحصيل', 'No sales or cash') : `${r.t.text} ${L('كرتون', 'cartons')} · ${formatMoney(r.cash)} ${L('ريال', 'SR')}`}</small></div><time>${timeText(r.shutAt)}</time></div>`
+    : `<div class="end"><em></em><div><b>${esc(r.name)}</b><small>${r.none ? (today ? L('لسه ماسجّلش', 'No entries yet') : L('ماسجّلش', 'No entries')) : today ? L('لسه شغال', 'Still working') : L('ماقفلش', 'Not closed')}</small></div>${r.none ? remind(r) : ''}</div>`)).join('')}</div>`;
   }
 
   function teamScreen() {
@@ -132,16 +135,16 @@ export function bossScreens(ui) {
     const asks = (team(state.date)?.reps || []).filter((r) => r.active).flatMap((r) => (r.asks || []).map((day) => ({ r, day })));
     ui.screen().innerHTML = `${ui.sceneTop(true)}<div class="body boss">${top()}
       <div class="row">${Object.keys(SIZES).map((s) => `<div class="tile tall" style="background-image:url(img/tile_${s}.jpg)">
-        <span>${SIZES[s]}<small>${totals(data?.list || [], s).words.split(' + ').map((w) => `<i ${w.length > 10 ? 'class="long"' : ''}>${w}</i>`).join('')}</small></span></div>`).join('')}</div>
-      <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(data?.cash || 0)} ريال</b></div>
-      ${asks.map(({ r, day }, i) => `<div class="asks"><div><b>${esc(r.name)}</b><small>قفل ${sameDay(dayOf(day), now()) ? 'اليوم' : dayName(dayOf(day))} وعاوز يعدّل</small></div><button data-ask="${i}">افتحله</button></div>`).join('')}
-      ${ops.length ? `<div class="head"><h2>آخر العمليات</h2>${ops.length > 3 ? `<button id="ops">الكل (${ops.length})</button>` : ''}</div>${opLines(ops.slice(0, 3), true)}` : ''}
+        <span>${sizeName(s)}<small>${ui.soldTile(totals(data?.list || [], s))}</small></span></div>`).join('')}</div>
+      <div class="line cash-row">${ICON.money}${L('التحصيل', 'Cash')}<b>${formatMoney(data?.cash || 0)} ${L('ريال', 'SR')}</b></div>
+      ${asks.map(({ r, day }, i) => `<div class="asks"><div><b>${esc(r.name)}</b><small>${L(`قفل ${sameDay(dayOf(day), now()) ? 'اليوم' : dayName(dayOf(day))} وعاوز يعدّل`, `Closed ${sameDay(dayOf(day), now()) ? 'today' : dayName(dayOf(day))}, wants to edit`)}</small></div><button data-ask="${i}">${L('افتحله', 'Reopen')}</button></div>`).join('')}
+      ${ops.length ? `<div class="head"><h2>${L('آخر العمليات', 'Latest entries')}</h2>${ops.length > 3 ? `<button id="ops">${L(`الكل (${ops.length})`, `All (${ops.length})`)}</button>` : ''}</div>${opLines(ops.slice(0, 3), true)}` : ''}
       ${state.byMonth || !active.length ? '' : closings(active)}
-      ${!canPush() || pushOn() ? '' : Notification.permission === 'denied' ? '<p class="seen">الإشعارات مقفولة من إعدادات الجوال</p>'
-    : '<button class="outline" id="bell">فعّل الإشعارات</button>'}
-      ${data && !active.length ? `<p class="seen">${NONE}</p>` : ''}
-      ${status(data)}<button class="link" id="out">تسجيل خروج</button></div>`;
-    ui.drawScene(t, true, 'مبيعات الفريق');
+      ${!canPush() || pushOn() ? '' : Notification.permission === 'denied' ? `<p class="seen">${L('الإشعارات مقفولة من إعدادات الجوال', 'Notifications are off in the phone settings')}</p>`
+    : `<button class="outline" id="bell">${L('فعّل الإشعارات', 'Turn on notifications')}</button>`}
+      ${data && !active.length ? `<p class="seen">${NONE()}</p>` : ''}
+      ${status(data)}<button class="link" id="out">${L('تسجيل خروج', 'Sign out')}</button></div>`;
+    ui.drawScene(t, true, L('مبيعات الفريق', 'Team sales'));
     bindTop();
     bindRemind(missing);
     $('#out').onclick = ui.leave;
@@ -158,11 +161,11 @@ export function bossScreens(ui) {
   function repsScreen() {
     const data = ranking(state.date, state.byMonth);
     const best = Math.max(1, ...(data?.rows || []).map((r) => r.t.value));
-    ui.screen().innerHTML = `${title('المناديب')}<div class="body boss b2">${top()}
+    ui.screen().innerHTML = `${title(L('المناديب', 'Reps'))}<div class="body boss b2">${top()}
       <div class="reps">${(data?.rows || []).map((r, i) => `<div class="rep ${r.none ? 'no' : ''} ${r.active ? '' : 'off'}" data-rep="${r.id}" role="button" tabindex="0">
-        <i>${r.none ? '!' : i + 1}</i><div><b>${esc(r.name)}</b>${r.none ? '<small>لسه ماسجّلش</small>' : `<u><s style="width:${Math.round((r.t.value / best) * 100)}%"></s></u>`}</div>
-        ${r.none ? remind(r) : `<p><strong>${r.t.text} <small>كرتون</small></strong><span>${formatMoney(r.cash)} ريال</span></p>`}</div>`).join('')}</div>
-      ${data && !data.rows.length ? `<p class="seen">${NONE}</p>` : ''}${status(data)}</div>`;
+        <i>${r.none ? '!' : i + 1}</i><div><b>${esc(r.name)}</b>${r.none ? `<small>${L('لسه ماسجّلش', 'No entries yet')}</small>` : `<u><s style="width:${Math.round((r.t.value / best) * 100)}%"></s></u>`}</div>
+        ${r.none ? remind(r) : `<p><strong>${r.t.text} <small>${L('كرتون', 'cartons')}</small></strong><span>${formatMoney(r.cash)} ${L('ريال', 'SR')}</span></p>`}</div>`).join('')}</div>
+      ${data && !data.rows.length ? `<p class="seen">${NONE()}</p>` : ''}${status(data)}</div>`;
     bindTop();
     bindRemind(data?.rows || []);
     ui.screen().querySelectorAll('[data-rep]').forEach((b) => { b.onclick = () => openRep(b.dataset.rep); });
@@ -172,9 +175,9 @@ export function bossScreens(ui) {
   let url = '';
   function reportScreen() {
     const data = ranking(state.date, state.byMonth);
-    ui.screen().innerHTML = `${title('التقرير')}<div class="body boss b2">${top()}
+    ui.screen().innerHTML = `${title(L('التقرير', 'Report'))}<div class="body boss b2">${top()}
       <div class="team-shot">${data ? '' : status(null)}</div>
-      <button class="glow green" id="send" disabled>${ICON.send}إرسال التقرير</button></div>`;
+      <button class="glow green" id="send" disabled>${ICON.send}${L('إرسال التقرير', 'Send report')}</button></div>`;
     bindTop();
     if (!data) return;
     const mine = ++shot;
@@ -184,11 +187,11 @@ export function bossScreens(ui) {
       if (mine !== shot || !pane.isConnected) return;
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(files.png);
-      $('.team-shot', pane).innerHTML = `<img src="${url}" alt="تقرير الفريق">`;
+      $('.team-shot', pane).innerHTML = `<img src="${url}" alt="${L('تقرير الفريق', 'Team report')}">`;
       const send = $('#send', pane);
       send.disabled = false;
       send.onclick = () => ui.sendAs(files);
-    }).catch(() => notice('تعذّر تجهيز الصورة، حاول مرة أخرى'));
+    }).catch(() => notice(L('تعذّر تجهيز الصورة، حاول مرة أخرى', 'Could not prepare the image, try again')));
   }
 
   // ---- صفحة المندوب وإدارته ----
@@ -199,17 +202,17 @@ export function bossScreens(ui) {
     const sheet = $('#sheet');
     const row = (label, x) => `<tr><td>${label}</td><td>${x.cartons}</td><td>${x.packs}</td><td>${x.text}</td></tr>`;
     const at = r.at && new Date(r.at);
-    sheet.innerHTML = `<header><button aria-label="رجوع">${ICON.right}</button><span></span></header><div class="scroll">
+    sheet.innerHTML = `<header><button aria-label="${L('رجوع', 'Back')}">${ICON.right}</button><span></span></header><div class="scroll">
       <p class="seen">${state.byMonth ? monthName(state.date) : dayName(state.date)}</p>
-      <div class="two"><div>صافي المبيعات<strong>${r.t.text}</strong>كرتون</div><div class="g">التحصيل<strong>${formatMoney(r.cash)}</strong>ريال</div></div>
-      <div class="card"><table><tr><th>الحجم</th><th>كرتون</th><th>شدة</th><th>الصافي</th></tr>
-        ${Object.keys(SIZES).map((s) => row(SIZES[s], totals(r.list, s))).join('')}${row('الكل', r.t)}</table></div>
-      ${state.byMonth || r.none ? '' : `<h2>العمليات (${r.list.length + r.money.length})</h2>${opLines(operations([r]), false)}`}
-      ${r.shutAt ? `<div class="shut">${ICON.lock}<div><b>اليوم مقفول</b><small>قفله الساعة ${timeText(r.shutAt)}</small></div><button id="undo-shut">افتحله اليوم</button></div>` : ''}
-      <p class="seen">${at ? `آخر مرة وصلت أرقامه: ${dayName(at)} ${timeText(at)}` : 'لسه مادخلش التطبيق'}</p>
-      <button class="outline" id="phone">${r.phone ? `رقم الواتساب: <bdi dir="ltr">+${r.phone}</bdi>` : 'إضافة رقم الواتساب'}</button>
-      <button class="outline" id="open">نسي رقمه السري؟ افتحله الحساب</button>
-      <button class="outline ${r.active ? 'bad' : ''}" id="stop">${r.active ? 'إيقاف المندوب' : 'رجوع المندوب للشغل'}</button></div>`;
+      <div class="two"><div>${L('صافي المبيعات', 'Net sales')}<strong>${r.t.text}</strong>${L('كرتون', 'cartons')}</div><div class="g">${L('التحصيل', 'Cash')}<strong>${formatMoney(r.cash)}</strong>${L('ريال', 'SR')}</div></div>
+      <div class="card"><table><tr><th>${L('الحجم', 'Size')}</th><th>${L('كرتون', 'Cartons')}</th><th>${L('شدة', 'Packs')}</th><th>${L('الصافي', 'Net')}</th></tr>
+        ${Object.keys(SIZES).map((s) => row(sizeName(s), totals(r.list, s))).join('')}${row(L('الكل', 'Total'), r.t)}</table></div>
+      ${state.byMonth || r.none ? '' : `<h2>${L('العمليات', 'Entries')} (${r.list.length + r.money.length})</h2>${opLines(operations([r]), false)}`}
+      ${r.shutAt ? `<div class="shut">${ICON.lock}<div><b>${L('اليوم مقفول', 'Day closed')}</b><small>${L(`قفله الساعة ${timeText(r.shutAt)}`, `At ${timeText(r.shutAt)}`)}</small></div><button id="undo-shut">${L('افتحله اليوم', 'Reopen')}</button></div>` : ''}
+      <p class="seen">${at ? L(`آخر مرة وصلت أرقامه: ${dayName(at)} ${timeText(at)}`, `Last received: ${dayName(at)} ${timeText(at)}`) : L('لسه مادخلش التطبيق', 'Hasn’t opened the app yet')}</p>
+      <button class="outline" id="phone">${r.phone ? `${L('رقم الواتساب', 'WhatsApp number')}: <bdi dir="ltr">+${r.phone}</bdi>` : L('إضافة رقم الواتساب', 'Add WhatsApp number')}</button>
+      <button class="outline" id="open">${L('نسي رقمه السري؟ افتحله الحساب', 'Forgot the PIN? Reset the account')}</button>
+      <button class="outline ${r.active ? 'bad' : ''}" id="stop">${r.active ? L('إيقاف المندوب', 'Stop this rep') : L('رجوع المندوب للشغل', 'Bring the rep back')}</button></div>`;
     $('header span', sheet).textContent = r.name;
     sheet.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -227,41 +230,41 @@ export function bossScreens(ui) {
       return a;
     };
     $('#phone').onclick = async () => {
-      const wait = ask(`<h2>رقم الواتساب</h2><input class="field" id="wa" inputmode="tel" dir="ltr" maxlength="20" placeholder="05xxxxxxxx" aria-label="رقم الواتساب">
-        <div class="acts"><button type="button" id="no">إلغاء</button><button class="ok" value="ok">حفظ</button></div>`);
+      const wait = ask(`<h2>${L('رقم الواتساب', 'WhatsApp number')}</h2><input class="field" id="wa" inputmode="tel" dir="ltr" maxlength="20" placeholder="05xxxxxxxx" aria-label="${L('رقم الواتساب', 'WhatsApp number')}">
+        <div class="acts"><button type="button" id="no">${L('إلغاء', 'Cancel')}</button><button class="ok" value="ok">${L('حفظ', 'Save')}</button></div>`);
       const input = $('#wa');
       input.value = r.phone ? `+${r.phone}` : '';
       $('#no').onclick = () => $('#dialog').close('');
       if (!(await wait)) return;
       const phone = phoneDigits(input.value);
-      if (phone && (phone.length < 9 || phone.length > 15)) { notice('الرقم مش كامل'); return; }
-      if (await edit('phone', { p_phone: phone })) { openRep(id); notice('اتحفظ الرقم'); }
+      if (phone && (phone.length < 9 || phone.length > 15)) { notice(L('الرقم مش كامل', 'The number is incomplete')); return; }
+      if (await edit('phone', { p_phone: phone })) { openRep(id); notice(L('اتحفظ الرقم', 'Number saved')); }
     };
     $('#open').onclick = async () => {
-      if (!(await ask(`<h2>نفتح حساب ${esc(r.name)}؟</h2><p>الرقم القديم هيبطل، وأول ما يدخل باسمه يختار رقم جديد بنفسه. أرقامه المسجّلة مش هتتأثر.</p>
-        <div class="acts"><button value="">إلغاء</button><button class="ok" value="ok">افتحه</button></div>`))) return;
+      if (!(await ask(`<h2>${L(`نفتح حساب ${esc(r.name)}؟`, `Reset ${esc(r.name)}’s account?`)}</h2><p>${L('الرقم القديم هيبطل، وأول ما يدخل باسمه يختار رقم جديد بنفسه. أرقامه المسجّلة مش هتتأثر.', 'The old PIN stops working, and the rep chooses a new one at the next sign-in. Recorded numbers are not affected.')}</p>
+        <div class="acts"><button value="">${L('إلغاء', 'Cancel')}</button><button class="ok" value="ok">${L('افتحه', 'Reset')}</button></div>`))) return;
       const a = await edit('open');
       if (!a) return;
-      if (await ask(`<h2>الحساب اتفتح</h2><p>قوله يدخل دلوقتي باسمه ويختار رقم سري جديد.</p>
-        <div class="acts"><button value="">تم</button><button class="ok" value="ok">واتساب</button></div>`)) whatsapp(r.phone, `افتح مبيعات صحتك وادخل باسمك: ${a.name}\nواختار رقم سري جديد من 6 أرقام`);
+      if (await ask(`<h2>${L('الحساب اتفتح', 'Account reset')}</h2><p>${L('قوله يدخل دلوقتي باسمه ويختار رقم سري جديد.', 'Tell the rep to sign in now with the same name and choose a new PIN.')}</p>
+        <div class="acts"><button value="">${L('تم', 'Done')}</button><button class="ok" value="ok">${L('واتساب', 'WhatsApp')}</button></div>`)) whatsapp(r.phone, `افتح مبيعات صحتك وادخل باسمك: ${a.name}\nواختار رقم سري جديد من 6 أرقام`);
     };
     $('#stop').onclick = async () => {
-      if (r.active && !(await ask(`<h2>إيقاف ${esc(r.name)}؟</h2><p>مش هيقدر يدخل التطبيق، وأرقامه القديمة هتفضل عندك. تقدر ترجّعه في أي وقت.</p>
-        <div class="acts"><button value="">إلغاء</button><button class="bad" value="ok">إيقاف</button></div>`))) return;
-      if (await edit(r.active ? 'stop' : 'start')) { ui.closeSheet(); notice(r.active ? 'تم الإيقاف' : 'رجع للشغل'); }
+      if (r.active && !(await ask(`<h2>${L(`إيقاف ${esc(r.name)}؟`, `Stop ${esc(r.name)}?`)}</h2><p>${L('مش هيقدر يدخل التطبيق، وأرقامه القديمة هتفضل عندك. تقدر ترجّعه في أي وقت.', 'They won’t be able to use the app, and you keep their old numbers. You can bring them back any time.')}</p>
+        <div class="acts"><button value="">${L('إلغاء', 'Cancel')}</button><button class="bad" value="ok">${L('إيقاف', 'Stop')}</button></div>`))) return;
+      if (await edit(r.active ? 'stop' : 'start')) { ui.closeSheet(); notice(r.active ? L('تم الإيقاف', 'Stopped') : L('رجع للشغل', 'Back to work')); }
     };
   }
 
   const problem = (error) => notice({
-    net: 'مفيش نت، جرّب تاني', auth: 'ادخل تاني باسمك وأرقامك',
-  }[error] || 'حصلت مشكلة، راجع البيانات وجرّب تاني');
+    net: L('مفيش نت، جرّب تاني', 'No internet, try again'), auth: L('ادخل تاني باسمك وأرقامك', 'Sign in again with your name and digits'),
+  }[error] || L('حصلت مشكلة، راجع البيانات وجرّب تاني', 'Something went wrong, check and try again'));
 
   /** نتيجة التفعيل. الإذن نفسه يُطلب في لحظة الضغط، وإلا يرفضه الآيفون. */
   async function told(job) {
     let error;
     try { error = await job; } catch { error = 'net'; }
     ui.redraw();
-    notice(!error ? 'تمام، هيوصلك إشعار بكل جديد' : error === 'denied' ? 'الإشعارات مقفولة. افتحها من إعدادات الجوال' : 'ماتفعّلتش، جرّب تاني والنت شغال');
+    notice(!error ? L('تمام، هيوصلك إشعار بكل جديد', 'Done, you’ll be notified of everything new') : error === 'denied' ? L('الإشعارات مقفولة. افتحها من إعدادات الجوال', 'Notifications are off. Turn them on in the phone settings') : L('ماتفعّلتش، جرّب تاني والنت شغال', 'Not turned on, try again when online'));
   }
 
   /** بعد كل دخول: يسأل عن الإشعار، ولو الإذن موجود من قبل يرجع وحده. */
@@ -272,8 +275,8 @@ export function bossScreens(ui) {
       ui.redraw();
       return;
     }
-    ask(`<h2>الإشعارات</h2><p>نبعتلك إشعار مع كل بيع وتحصيل، ولما مندوب يقفل اليوم؟<br>دوس «موافق»، وبعدها «سماح».</p>
-      <div class="acts"><button value="">بعدين</button><button class="ok" value="ok">موافق</button></div>`);
+    ask(`<h2>${L('الإشعارات', 'Notifications')}</h2><p>${L('نبعتلك إشعار مع كل بيع وتحصيل، ولما مندوب يقفل اليوم؟<br>دوس «موافق»، وبعدها «سماح».', 'Get a notification for every sale and cash entry, and when a rep closes the day?<br>Tap “OK”, then “Allow”.')}</p>
+      <div class="acts"><button value="">${L('بعدين', 'Later')}</button><button class="ok" value="ok">${L('موافق', 'OK')}</button></div>`);
     $('#dialog .ok').onclick = () => { told(startPush()); };
   }
 
