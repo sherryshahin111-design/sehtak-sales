@@ -51,7 +51,10 @@ export async function login(boss, name, code, pin, { isNew, keep }) {
     const before = json('owner');
     if (before && before.id !== r.id && rows) return refuse('other');
     if (!before && rows && !agreed && !(await keep(r.name, rows))) return refuse('cancel');
-    if (before?.id !== r.id) savedMonths('base_').forEach((id) => store.removeItem(baseKey(id)));
+    if (before?.id !== r.id) {
+      savedMonths('base_').forEach((id) => store.removeItem(baseKey(id)));
+      ['shut', 'shut_new'].forEach((key) => store.removeItem(key));
+    }
     store.setItem('owner', JSON.stringify({ id: r.id, name: r.name }));
   }
   me.set(r);
@@ -110,6 +113,39 @@ export function waiting() {
   return n;
 }
 
+// ---- قفل اليوم: المندوب يقفل، والمشرف وحده يفتح ----
+
+/** 20261227 */
+export const dayId = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+// shut: ما عند السيرفر {يوم: [وقت القفل, طلب فتحه؟]} ، وshut_new: قفل لم يصل بعد {يوم: وقت}.
+const unsent = () => json('shut_new') || {};
+
+/** null لو اليوم مفتوح. */
+export function shut(day) {
+  const id = dayId(day);
+  const mine = unsent()[id];
+  if (mine) return { at: new Date(mine), sent: false, asked: false };
+  const [at, asked] = json('shut')?.[id] || [];
+  return at ? { at: new Date(at), sent: true, asked } : null;
+}
+
+export function shutDay(day) {
+  store.setItem('shut_new', JSON.stringify({ ...unsent(), [dayId(day)]: Date.now() }));
+  return sync();
+}
+
+/** يعيد '' لو وصل الطلب للمشرف. */
+export async function askOpen(day) {
+  await sync();
+  if (!shut(day)) return '';
+  const r = await call('day_ask', { p_token: me.get()?.token, p_day: dayId(day) });
+  await sync();
+  return r.error || '';
+}
+
+/** قفل لم يصل، أو يوم ينتظر المشرف يفتحه. */
+export const awaited = () => Object.keys(unsent()).length > 0 || Object.values(json('shut') || {}).some(([, asked]) => asked);
+
 export const cloud = { state: 'idle', at: () => Number(store.getItem('synced_at')) || 0, onChange: () => {}, onAuth: () => {}, onJoin: () => {} };
 let running = null;
 let again = false;
@@ -133,7 +169,8 @@ async function run(keepalive) {
   for (let round = 0; round < 6; round += 1) {
     const push = months().filter(dirty).slice(0, 50).map((id) => ({ m: id, rev: base(id).rev, ...local(id) }));
     const known = Object.fromEntries(savedMonths('base_').map((id) => [id, base(id).rev]));
-    const body = { p_token: user.token, p_push: push, p_known: known };
+    const closing = unsent();
+    const body = { p_token: user.token, p_push: push, p_known: known, p_shut: Object.entries(closing).map(([d, at]) => ({ d: Number(d), at })) };
     const r = await call('sync', body, keepalive && JSON.stringify(body).length < 60000);
     if (me.get()?.token !== user.token) return changed; // خرج أثناء النقل
     if (r.error || !r.saved) {
@@ -145,6 +182,11 @@ async function run(keepalive) {
       if (r.saved[doc.m]) store.setItem(baseKey(doc.m), JSON.stringify({ rev: r.saved[doc.m], s: doc.s, c: doc.c }));
     }
     for (const doc of r.changed) changed = apply(doc) || changed;
+    if (r.shut) {
+      changed = changed || JSON.stringify(r.shut) !== store.getItem('shut');
+      store.setItem('shut', JSON.stringify(r.shut));
+      store.setItem('shut_new', JSON.stringify(Object.fromEntries(Object.entries(unsent()).filter(([d]) => !closing[d]))));
+    }
     cloud.state = 'ok';
     store.setItem('synced_at', Date.now());
     if (!months().some(dirty)) break;

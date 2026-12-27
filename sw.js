@@ -1,6 +1,6 @@
 // يحفظ ملفات التطبيق على الجوال ليعمل بدون إنترنت.
 // عند وجود إنترنت تُحدَّث النسخة في الخلفية وتظهر في الفتحة التالية.
-const CACHE = 'sehtak-sales-v38';
+const CACHE = 'sehtak-sales-v39';
 const FILES = [
   './', 'style.css', 'logic.js', 'report.js', 'app.js', 'boss.js', 'pdf.js', 'cloud.js', 'store.js', 'teamreport.js', 'manifest.webmanifest',
   'img/logo.png', 'img/hero.jpg', 'img/tile_carton.jpg', 'img/tile_pack.jpg',
@@ -45,12 +45,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// إشعار المشرف بالمندوب الجديد، حتى والتطبيق مقفول.
+// إشعار المشرف بكل عملية وقفل يوم ومندوب جديد، حتى والتطبيق مقفول.
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data.json(); } catch { /* إشعار بدون نص */ }
   event.waitUntil(self.registration.showNotification(data.title || 'مبيعات صحتك', {
-    body: data.body || 'مندوب جديد سجّل في التطبيق', icon: 'img/icon-192.png', badge: 'img/icon-192.png', lang: 'ar', dir: 'rtl',
+    body: data.body || 'فيه جديد عند المناديب', icon: 'img/icon-192.png', badge: 'img/icon-192.png', lang: 'ar', dir: 'rtl',
   }));
 });
 self.addEventListener('notificationclick', (event) => {

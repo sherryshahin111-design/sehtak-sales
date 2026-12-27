@@ -1,5 +1,5 @@
 import { bossScreens, esc } from './boss.js';
-import { changedLocally, cloud, login, logout, me, owner, sync, waiting } from './cloud.js';
+import { askOpen, awaited, changedLocally, cloud, login, logout, me, owner, shut, shutDay, sync, waiting } from './cloud.js';
 import {
   backupTime, decodeBackup, encodeBackup, hooks, isBlank, restoreBackup,
   SIZES, UNITS, cash, cleanCount, cleanMoney, countText, dayName, englishDigits, firstMonth, formatMoney, fullDay,
@@ -14,6 +14,7 @@ if (!$('.pane', frame)) frame.innerHTML = '<main class="pane"></main>';
 let screen = $('.pane', frame); // الشاشة المفتوحة، وأثناء السحب تكون الشاشة الجاية
 const icon = (path, attrs = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" ${attrs}>${path}</svg>`;
 const ICON = {
+  lock: icon('<rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
   tick: icon('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="3"/>', 'class="tick"'),
   bin: icon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
   money: icon('<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'),
@@ -215,8 +216,8 @@ function tallest() {
 }
 let navSpace = 0;
 
-const cashLines = (list) => list.map((c, i) => `<div class="line"><b>${formatMoney(c.halalas)} ريال</b>
-  <time>${timeText(c.time)}</time><button class="del" data-cash="${i}" aria-label="حذف التحصيل">${ICON.bin}</button></div>`)
+const cashLines = (list, locked) => list.map((c, i) => `<div class="line"><b>${formatMoney(c.halalas)} ريال</b>
+  <time>${timeText(c.time)}</time>${locked ? '' : `<button class="del" data-cash="${i}" aria-label="حذف التحصيل">${ICON.bin}</button>`}</div>`)
   .reverse().join('');
 
 function notice(text, undo) {
@@ -256,11 +257,63 @@ function removeWithUndo(store, item, text) {
   notice(text, () => store.restore(index, item));
 }
 
+// ---- قفل اليوم ----
+
+/** اليوم المعروض الآن: المختار في التسجيل، أو المفتوح في مبيعاتي. */
+const openDay = () => (state.tab === 'report' ? (state.byMonth ? new Date() : state.date) : state.pastDay || new Date());
+
+function markLock() {
+  const b = $('#lock');
+  if (!b) return;
+  const done = Boolean(shut(openDay()));
+  b.classList.toggle('done', done);
+  b.innerHTML = done ? `${ICON.tick}<span>اتقفل</span>` : `${ICON.lock}<span>قفل اليوم</span>`;
+}
+
+const lockedLabel = (day) => (sameDay(day, new Date()) ? 'اليوم مقفول' : `${weekday(day)} مقفول`);
+
+/** قفل اليوم بعد مراجعة أرقامه، أو طلب فتحه من المشرف. */
+async function lockDay() {
+  const day = openDay();
+  const today = sameDay(day, new Date());
+  if (!me.get()) {
+    const yes = await ask(`<h2>سجّل دخولك الأول</h2><p>عشان أرقامك وقفل اليوم يوصلوا للمشرف.</p>
+      <div class="acts"><button value="">بعدين</button><button class="ok" value="ok">دخول</button></div>`);
+    if (yes) showLogin();
+    return;
+  }
+  const done = shut(day);
+  const sums = `<div class="sum"><p>المبيعات<b>${totals(sales.day(day)).text} كرتون</b></p>
+    <p>التحصيل<b>${formatMoney(sumCash(cash.day(day)))} ريال</b></p></div>`;
+  if (!done) {
+    const yes = await ask(`<h2>تقفل ${today ? '' : 'يوم '}${dayName(day)}؟</h2>${sums}
+      <p>راجع كويس. بعد القفل مش هتقدر تضيف أو تمسح، إلا لو المشرف فتحهولك.</p>
+      <div class="acts"><button value="">لسه</button><button class="ok" value="ok">نعم، اقفل</button></div>`);
+    if (!yes || shut(day)) return;
+    let job;
+    if (!save(() => { job = shutDay(day); })) return;
+    render();
+    await job;
+    render();
+    notice(!shut(day)?.sent ? 'اتقفل عندك، وهيوصل للمشرف أول ما النت يرجع' : today ? 'اليوم اتقفل ووصل للمشرف' : `${dayName(day)} اتقفل ووصل للمشرف`);
+    return;
+  }
+  const more = !done.sent ? 'لسه ماوصلش للمشرف، مستني النت.'
+    : done.asked ? 'طلبك وصل للمشرف. أول ما يفتحه هتقدر تعدّل.' : 'لو نسيت حاجة، المشرف بس اللي يقدر يفتحه.';
+  const yes = await ask(`<h2>${today ? 'اليوم' : dayName(day)} اتقفل</h2>${sums}<p>قفلته الساعة ${timeText(done.at)}. ${more}</p>
+    <div class="acts"><button value="">تمام</button><button class="ok" value="ok">${done.asked ? 'فكّره تاني' : 'اطلب فتحه'}</button></div>`);
+  if (!yes) return;
+  const error = await askOpen(day);
+  render();
+  notice(error ? 'الطلب ماوصلش، جرّب تاني والنت شغال' : shut(day) ? 'طلبك وصل للمشرف' : 'اتفتح، تقدر تعدّل دلوقتي');
+}
+
 // ---- شاشة التسجيل ----
 
 function sellScreen() {
   const past = state.pastDay;
   const on = past || new Date();
+  const locked = Boolean(shut(on));
   const last = sales.day(on).at(-1);
   // من أول الشهر حتى نفس اليوم المفتوح.
   const end = new Date(on.getFullYear(), on.getMonth(), on.getDate() + 1);
@@ -283,7 +336,7 @@ function sellScreen() {
         <button class="glass" data-step="-1" aria-label="إنقاص">−</button></div>
       <button class="glow" id="add"></button>
       ${last ? `<div class="line"><span class="grow">آخر إضافة: ${countText(last.quantity, last.unit)} ${SIZES[last.size]}</span>
-        <button class="undo" id="undo">تراجع</button></div>` : ''}
+        ${locked ? '' : '<button class="undo" id="undo">تراجع</button>'}</div>` : ''}
     </div>`;
   drawScene(until);
   bindEntryHero();
@@ -292,8 +345,8 @@ function sellScreen() {
     const n = Number(state.count);
     if (input.value !== state.count) input.value = state.count;
     const missing = !state.unit ? 'اختار النوع' : !state.size ? 'اختار الحجم' : '';
-    $('#add').textContent = !n ? 'إضافة' : missing || `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}`;
-    $('#add').classList.toggle('wait', !n || Boolean(missing));
+    $('#add').textContent = locked ? lockedLabel(on) : !n ? 'إضافة' : missing || `إضافة ${countText(n, state.unit)} ${SIZES[state.size]}`;
+    $('#add').classList.toggle('wait', locked || !n || Boolean(missing));
     // بعد كتابة العدد ينبّهك للخطوة الناقصة.
     $('#unit-step').classList.toggle('need', Boolean(n) && !state.unit);
     $('#size-step').classList.toggle('need', Boolean(n) && Boolean(state.unit) && !state.size);
@@ -324,6 +377,7 @@ function sellScreen() {
     b.onclick = () => { state.size = b.dataset.size; render(); };
   });
   $('#add').onclick = () => {
+    if (shut(on)) { lockDay(); return; }
     const quantity = Number(state.count);
     if (!state.unit) { notice('اختار النوع: كرتون أو شدة'); return; }
     if (!state.size) { notice('اختار الحجم'); return; }
@@ -333,7 +387,7 @@ function sellScreen() {
     state.count = '';
     render();
   };
-  if (last) $('#undo').onclick = () => { sales.remove(last); render(); };
+  if ($('#undo')) $('#undo').onclick = () => { sales.remove(last); render(); };
 }
 
 // ---- شاشة التحصيل ----
@@ -343,6 +397,7 @@ function cashScreen() {
   const now = new Date();
   const day = past || now;
   const today = cash.day(day);
+  const locked = Boolean(shut(day));
   screen.innerHTML = `${sceneTop(true, day)}
     <div class="body">
       ${past ? `<div class="day-row past"><p class="step">بتسجل على يوم فات</p>${backToToday}</div>` : ''}
@@ -350,7 +405,7 @@ function cashScreen() {
         placeholder="اكتب المبلغ" aria-label="المبلغ"><span>ريال</span></div>
       <button class="glow" id="add"></button>
       <p class="total-cash">إجمالي تحصيل ${sameMonth(day, now) ? 'الشهر' : monthName(day)}: ${formatMoney(sumCash(cash.month(day)))} ريال</p>
-      <div class="list">${cashLines(today)}</div>
+      <div class="list">${cashLines(today, locked)}</div>
     </div>`;
   drawCash(past ? `تحصيل ${weekday(past)}` : 'تحصيل اليوم', formatMoney(sumCash(today)),
     today.length ? `عمليات: ${today.length}` : 'لا يوجد بعد');
@@ -360,12 +415,13 @@ function cashScreen() {
     const amount = parseMoney(state.money);
     input.value = state.money;
     $('.money span').hidden = !state.money;
-    $('#add').textContent = amount ? `إضافة ${formatMoney(amount)} ريال` : 'إضافة تحصيل';
-    $('#add').classList.toggle('wait', !amount);
+    $('#add').textContent = locked ? lockedLabel(day) : amount ? `إضافة ${formatMoney(amount)} ريال` : 'إضافة تحصيل';
+    $('#add').classList.toggle('wait', locked || !amount);
   };
   refresh();
   input.oninput = () => { state.money = cleanMoney(input.value, state.money); refresh(); };
   $('#add').onclick = () => {
+    if (shut(day)) { lockDay(); return; }
     const halalas = parseMoney(state.money);
     if (!halalas) { input.focus(); return; }
     if (!save(() => cash.add({ halalas, time: past ? timeOn(past) : new Date() }))) return;
@@ -410,7 +466,7 @@ function reportScreen() {
       <button class="glow green" id="send">${ICON.send}إرسال للمشرف</button>
       <div class="cloud" id="cloud"></div>
       <div class="row">${hasData ? `<button class="link" id="more">${state.details ? 'إخفاء التفاصيل' : 'التفاصيل'}</button>` : ''}
-        <button class="link" id="backup">${ICON.safe}نسخة احتياطية</button></div>
+        ${me.get() ? '' : `<button class="link" id="backup">${ICON.safe}نسخة احتياطية</button>`}</div>
         <div class="row links"><button class="link" id="out">${me.get() ? 'تسجيل خروج' : cloud.state === 'auth' ? 'الدخول انتهى، ادخل تاني' : 'تسجيل دخول (مندوب أو مشرف)'}</button></div>
       ${hasData && state.details ? details(list, money, t) : ''}
     </div>`;
@@ -428,7 +484,7 @@ function reportScreen() {
     };
   }
   $('#send').onclick = () => openReport();
-  $('#backup').onclick = openBackup;
+  if ($('#backup')) $('#backup').onclick = openBackup;
   $('#out').onclick = () => (me.get() ? leave() : showLogin());
   showCloud();
   if (!hasData) return;
@@ -467,6 +523,7 @@ function reportScreen() {
 }
 
 function details(list, money, t) {
+  const locked = !state.byMonth && Boolean(shut(state.date));
   const parts = [];
   if (list.length) {
     parts.push(`<div class="card"><h2>النسب</h2>
@@ -489,12 +546,12 @@ function details(list, money, t) {
         <small>${x.cash.length ? `${formatMoney(sumCash(x.cash))} ريال` : 'لا يوجد تحصيل'}</small></b></button>`).join('')}</div>`);
     return parts.join('');
   }
-  if (money.length) parts.push(`<h2>التحصيل (${money.length})</h2><div class="list">${cashLines(money)}</div>`);
+  if (money.length) parts.push(`<h2>التحصيل (${money.length})</h2><div class="list">${cashLines(money, locked)}</div>`);
   if (list.length) {
-    parts.push(`<div class="head"><h2>العمليات (${list.length})</h2><button id="clear">تصفير اليوم</button></div>
+    parts.push(`<div class="head"><h2>العمليات (${list.length})</h2>${locked ? '' : '<button id="clear">تصفير اليوم</button>'}</div>
       <div class="list">${list.map((s, i) => `<div class="line"><span class="tag ${s.unit}">${SIZES[s.size]}</span>
         <b>${countText(s.quantity, s.unit)}</b><time>${timeText(s.time)}</time>
-        <button class="del" data-sale="${i}" aria-label="حذف العملية">${ICON.bin}</button></div>`).reverse().join('')}</div>`);
+        ${locked ? '' : `<button class="del" data-sale="${i}" aria-label="حذف العملية">${ICON.bin}</button>`}</div>`).reverse().join('')}</div>`);
   }
   return parts.join('');
 }
@@ -642,6 +699,7 @@ function render() {
   markTab(swipe && !swipe.go ? swipe.from : state.tab);
   ({ sell: sellScreen, cash: cashScreen, report: reportScreen, team: boss.team, reps: boss.reps, trep: boss.trep })[state.tab]();
   dot();
+  markLock();
 }
 
 // الضغط في مكان فاضي من شاشة التسجيل يشيل علامات الصح.
@@ -676,7 +734,12 @@ function enter(tab) {
   if (name && role === 'rep' && repName.get() !== name) repName.set(name);
   TABS = NAV[role].map(([id]) => id);
   $('#nav').innerHTML = NAV[role].map(([id, label, path]) => `<button data-tab="${id}">${icon(path)}<span>${label}</span></button>`).join('');
-  document.querySelectorAll('#nav button').forEach((b) => {
+  $('#nav').classList.toggle('four', role === 'rep');
+  if (role === 'rep') {
+    $('#nav').insertAdjacentHTML('beforeend', '<button id="lock"></button>');
+    $('#lock').onclick = () => { settle(); lockDay(); };
+  }
+  document.querySelectorAll('#nav [data-tab]').forEach((b) => {
     b.onclick = () => {
       settle();
       openTab(b.dataset.tab);
@@ -953,7 +1016,7 @@ document.addEventListener('visibilitychange', () => {
   if (!inside()) return;
   settle();
   if (document.hidden) {
-    if (me.get()?.role === 'rep' && waiting()) sync(true);
+    if (me.get()?.role === 'rep' && (waiting() || awaited())) sync(true);
     leftAt = Date.now();
     // كل فتحة تبدأ بدون اختيار، إلا لو العدد مكتوب ولم يُضف بعد.
     if (!state.count && (state.unit || state.size)) {
@@ -969,8 +1032,8 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(checkNewDay, 20000);
 addEventListener('online', pull);
-// المشرف يتابع لحظة بلحظة، والمندوب يحاول فقط لو فيه شيء لم يصل.
-setInterval(() => { if (!document.hidden && me.get() && inside() && (me.get().role === 'boss' || waiting())) pull(); }, 20000);
+// المشرف يتابع لحظة بلحظة، والمندوب يحاول فقط لو فيه شيء لم يصل أو يوم ينتظر الفتح.
+setInterval(() => { if (!document.hidden && me.get() && inside() && (me.get().role === 'boss' || waiting() || awaited())) pull(); }, 20000);
 
 /** على الآيفون يجب التثبيت أولاً: بيانات Safari لا تنتقل للتطبيق المثبّت. */
 function installGuide() {

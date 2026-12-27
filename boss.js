@@ -1,7 +1,7 @@
 // شاشات المشرف: الفريق، والمناديب، والتقرير. يشوف فقط ولا يغيّر رقماً.
-import { bossCall, canPush, cloud, me, pullTeam, pushOn, startPush, team } from './cloud.js';
+import { bossCall, canPush, cloud, dayId, me, pullTeam, pushOn, startPush, team } from './cloud.js';
 import {
-  SIZES, dayName, englishDigits, firstMonth, formatMoney, monthName, sameDay, sameMonth, sumCash, timeText, totals,
+  SIZES, countText, dayName, englishDigits, firstMonth, formatMoney, monthName, sameDay, sameMonth, sumCash, timeText, totals,
 } from './logic.js';
 import { drawTeam } from './teamreport.js';
 
@@ -15,12 +15,19 @@ export function ranking(date, byMonth) {
   const rows = data.reps.map((r) => {
     const list = r.sales.filter(inside);
     const money = r.cash.filter(inside);
-    return { ...r, list, money, t: totals(list), cash: sumCash(money), none: !list.length && !money.length };
+    const at = !byMonth && r.shut?.[dayId(date)]?.[0];
+    return { ...r, list, money, t: totals(list), cash: sumCash(money), none: !list.length && !money.length, shutAt: at ? new Date(at) : null };
   }).filter((r) => r.active || !r.none);
   rows.sort((a, b) => a.none - b.none || b.t.value - a.t.value || b.cash - a.cash);
   const all = rows.flatMap((r) => r.list);
   return { rows, list: all, t: totals(all), cash: rows.reduce((n, r) => n + r.cash, 0), at: data.at };
 }
+
+/** كل بيع وتحصيل بوقته، والأحدث أولاً. */
+export const operations = (rows) => rows.flatMap((r) => [
+  ...r.list.map((x) => ({ name: r.name, time: x.time, tag: SIZES[x.size], unit: x.unit, text: countText(x.quantity, x.unit) })),
+  ...r.money.map((x) => ({ name: r.name, time: x.time, tag: 'تحصيل', unit: 'cash', text: `${formatMoney(x.halalas)} ريال` })),
+]).sort((a, b) => b.time - a.time);
 
 export const phoneDigits = (text) => {
   const d = englishDigits(text).replace(/\D/g, '').replace(/^00/, '');
@@ -82,26 +89,67 @@ export function bossScreens(ui) {
     b.onclick = (e) => { e.stopPropagation(); whatsapp(r.phone, `السلام عليكم يا ${r.name}، ماتنساش تسجّل مبيعات ${when}`); };
   });
 
+  const opLines = (list, named) => `<div class="list">${list.map((x) => `<div class="line op"><span class="tag ${x.unit}">${x.tag}</span>
+    <div><b>${x.text}</b>${named ? `<small>${esc(x.name)}</small>` : ''}</div><time>${timeText(x.time)}</time></div>`).join('')}</div>`;
+
+  /** كل عمليات اليوم لكل المناديب. */
+  function openOperations() {
+    const list = operations(ranking(state.date, false)?.rows || []);
+    const sheet = $('#sheet');
+    sheet.innerHTML = `<header><button aria-label="رجوع">${ICON.right}</button><span>عمليات اليوم (${list.length})</span></header><div class="scroll">
+      <p class="seen">${dayName(state.date)}</p>${opLines(list, true)}</div>`;
+    sheet.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('header button', sheet).onclick = ui.closeSheet;
+  }
+
+  /** المشرف وحده يفتح يوماً مقفولاً. */
+  async function openDay(r, day) {
+    const a = await bossCall('day_open', { p_id: r.id, p_day: day });
+    if (a.error) { problem(a.error); return false; }
+    await refresh();
+    notice(`اتفتح لـ${r.name}، ويقدر يعدّل دلوقتي`);
+    return true;
+  }
+  const dayOf = (id) => new Date(Math.floor(id / 10000), (Math.floor(id / 100) % 100) - 1, id % 100);
+
+  /** من قفل يومه ومن لسه. */
+  function closings(active) {
+    const today = sameDay(state.date, now());
+    const order = [...active].sort((a, b) => (b.shutAt || 0) - (a.shutAt || 0) || a.none - b.none);
+    return `<div class="logged"><b>${today ? 'قفّلوا اليوم' : 'قفّلوا اليوم ده'}</b><span>${active.filter((r) => r.shutAt).length} من ${active.length}</span></div>
+      <div class="closings">${order.map((r) => (r.shutAt
+    ? `<div class="end on"><em>✓</em><div><b>${esc(r.name)}</b><small>${r.none ? 'مفيش بيع ولا تحصيل' : `${r.t.text} كرتون · ${formatMoney(r.cash)} ريال`}</small></div><time>${timeText(r.shutAt)}</time></div>`
+    : `<div class="end"><em></em><div><b>${esc(r.name)}</b><small>${r.none ? (today ? 'لسه ماسجّلش' : 'ماسجّلش') : today ? 'لسه شغال' : 'ماقفلش'}</small></div>${r.none ? remind(r) : ''}</div>`)).join('')}</div>`;
+  }
+
   function teamScreen() {
     const data = ranking(state.date, state.byMonth);
     const t = data?.t || totals([]);
     const missing = data?.rows.filter((r) => r.none && r.active) || [];
     const active = data?.rows.filter((r) => r.active) || [];
+    const ops = state.byMonth ? [] : operations(data?.rows || []);
+    const asks = (team(state.date)?.reps || []).filter((r) => r.active).flatMap((r) => (r.asks || []).map((day) => ({ r, day })));
     ui.screen().innerHTML = `${ui.sceneTop(true)}<div class="body boss">${top()}
       <div class="row">${Object.keys(SIZES).map((s) => `<div class="tile tall" style="background-image:url(img/tile_${s}.jpg)">
         <span>${SIZES[s]}<small>${totals(data?.list || [], s).words.split(' + ').map((w) => `<i ${w.length > 10 ? 'class="long"' : ''}>${w}</i>`).join('')}</small></span></div>`).join('')}</div>
       <div class="line cash-row">${ICON.money}التحصيل<b>${formatMoney(data?.cash || 0)} ريال</b></div>
-      ${state.byMonth || !active.length ? '' : `<div class="logged"><b>${sameDay(state.date, now()) ? 'سجّلوا النهارده' : 'سجّلوا اليوم ده'}</b><span>${active.length - missing.length} من ${active.length}</span></div>
-        <div class="dots">${active.map((r) => `<i class="${r.none ? '' : 'on'}"></i>`).join('')}</div>
-        ${missing.map((r) => `<div class="miss"><em></em><b>${esc(r.name)}</b><small>لسه ماسجّلش</small>${remind(r)}</div>`).join('')}`}
+      ${asks.map(({ r, day }, i) => `<div class="asks"><div><b>${esc(r.name)}</b><small>قفل ${sameDay(dayOf(day), now()) ? 'اليوم' : dayName(dayOf(day))} وعاوز يعدّل</small></div><button data-ask="${i}">افتحله</button></div>`).join('')}
+      ${ops.length ? `<div class="head"><h2>آخر العمليات</h2>${ops.length > 3 ? `<button id="ops">الكل (${ops.length})</button>` : ''}</div>${opLines(ops.slice(0, 3), true)}` : ''}
+      ${state.byMonth || !active.length ? '' : closings(active)}
       ${!canPush() || pushOn() ? '' : Notification.permission === 'denied' ? '<p class="seen">الإشعارات مقفولة من إعدادات الجوال</p>'
-    : '<button class="outline" id="bell">فعّل إشعار المندوب الجديد</button>'}
+    : '<button class="outline" id="bell">فعّل الإشعارات</button>'}
       ${data && !active.length ? `<p class="seen">${NONE}</p>` : ''}
       ${status(data)}<button class="link" id="out">تسجيل خروج</button></div>`;
     ui.drawScene(t, true, 'مبيعات الفريق');
     bindTop();
     bindRemind(missing);
     $('#out').onclick = ui.leave;
+    if ($('#ops')) $('#ops').onclick = openOperations;
+    ui.screen().querySelectorAll('[data-ask]').forEach((b) => {
+      const { r, day } = asks[b.dataset.ask];
+      b.onclick = async () => { b.disabled = true; if (!(await openDay(r, day))) b.disabled = false; };
+    });
     if ($('#bell')) {
       $('#bell').onclick = () => told(startPush());
     }
@@ -156,6 +204,8 @@ export function bossScreens(ui) {
       <div class="two"><div>صافي المبيعات<strong>${r.t.text}</strong>كرتون</div><div class="g">التحصيل<strong>${formatMoney(r.cash)}</strong>ريال</div></div>
       <div class="card"><table><tr><th>الحجم</th><th>كرتون</th><th>شدة</th><th>الصافي</th></tr>
         ${Object.keys(SIZES).map((s) => row(SIZES[s], totals(r.list, s))).join('')}${row('الكل', r.t)}</table></div>
+      ${state.byMonth || r.none ? '' : `<h2>العمليات (${r.list.length + r.money.length})</h2>${opLines(operations([r]), false)}`}
+      ${r.shutAt ? `<div class="shut">${ICON.lock}<div><b>اليوم مقفول</b><small>قفله الساعة ${timeText(r.shutAt)}</small></div><button id="undo-shut">افتحله اليوم</button></div>` : ''}
       <p class="seen">${at ? `آخر مرة وصلت أرقامه: ${dayName(at)} ${timeText(at)}` : 'لسه مادخلش التطبيق'}</p>
       <button class="outline" id="phone">${r.phone ? `رقم الواتساب: <bdi dir="ltr">+${r.phone}</bdi>` : 'إضافة رقم الواتساب'}</button>
       <button class="outline" id="open">نسي رقمه السري؟ افتحله الحساب</button>
@@ -164,6 +214,12 @@ export function bossScreens(ui) {
     sheet.hidden = false;
     document.body.style.overflow = 'hidden';
     $('header button', sheet).onclick = ui.closeSheet;
+    if ($('#undo-shut')) {
+      $('#undo-shut').onclick = async () => {
+        $('#undo-shut').disabled = true;
+        if (await openDay(r, dayId(state.date))) openRep(id); else $('#undo-shut').disabled = false;
+      };
+    }
     const edit = async (action, more = {}) => {
       const a = await bossCall('rep_edit', { p_id: id, p_action: action, ...more });
       if (a.error) { problem(a.error); return null; }
@@ -205,7 +261,7 @@ export function bossScreens(ui) {
     let error;
     try { error = await job; } catch { error = 'net'; }
     ui.redraw();
-    notice(!error ? 'تمام، هيوصلك إشعار باسم كل مندوب جديد' : error === 'denied' ? 'الإشعارات مقفولة. افتحها من إعدادات الجوال' : 'ماتفعّلتش، جرّب تاني والنت شغال');
+    notice(!error ? 'تمام، هيوصلك إشعار بكل جديد' : error === 'denied' ? 'الإشعارات مقفولة. افتحها من إعدادات الجوال' : 'ماتفعّلتش، جرّب تاني والنت شغال');
   }
 
   /** بعد كل دخول: يسأل عن الإشعار، ولو الإذن موجود من قبل يرجع وحده. */
@@ -216,7 +272,7 @@ export function bossScreens(ui) {
       ui.redraw();
       return;
     }
-    ask(`<h2>إشعار المندوب الجديد</h2><p>نبعتلك إشعار لما مندوب جديد يسجّل؟<br>دوس «موافق»، وبعدها «سماح».</p>
+    ask(`<h2>الإشعارات</h2><p>نبعتلك إشعار مع كل بيع وتحصيل، ولما مندوب يقفل اليوم؟<br>دوس «موافق»، وبعدها «سماح».</p>
       <div class="acts"><button value="">بعدين</button><button class="ok" value="ok">موافق</button></div>`);
     $('#dialog .ok').onclick = () => { told(startPush()); };
   }
