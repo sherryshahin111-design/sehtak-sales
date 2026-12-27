@@ -211,7 +211,7 @@ export function bossScreens(ui) {
       ${r.shutAt ? `<div class="shut">${ICON.lock}<div><b>${L('اليوم مقفول', 'Day closed')}</b><small>${L(`قفله الساعة ${timeText(r.shutAt)}`, `At ${timeText(r.shutAt)}`)}</small></div><button id="undo-shut">${L('افتحله اليوم', 'Reopen')}</button></div>` : ''}
       <p class="seen">${at ? L(`آخر مرة وصلت أرقامه: ${dayName(at)} ${timeText(at)}`, `Last received: ${dayName(at)} ${timeText(at)}`) : L('لسه مادخلش التطبيق', 'Hasn’t opened the app yet')}</p>
       <button class="outline" id="phone">${r.phone ? `${L('رقم الواتساب', 'WhatsApp number')}: <bdi dir="ltr">+${r.phone}</bdi>` : L('إضافة رقم الواتساب', 'Add WhatsApp number')}</button>
-      <button class="outline" id="open">${L('نسي رقمه السري؟ افتحله الحساب', 'Forgot the PIN? Reset the account')}</button>
+      <button class="outline" id="open">${L('نسي رقمه السري؟ افتحله الحساب', 'Forgot PIN? Reset account')}</button>
       <button class="outline ${r.active ? 'bad' : ''}" id="stop">${r.active ? L('إيقاف المندوب', 'Stop this rep') : L('رجوع المندوب للشغل', 'Bring the rep back')}</button></div>`;
     $('header span', sheet).textContent = r.name;
     sheet.hidden = false;

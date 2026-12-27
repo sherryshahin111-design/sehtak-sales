@@ -865,7 +865,7 @@ function showLogin(message = '') {
     box.querySelectorAll('[data-boss]').forEach((b) => b.setAttribute('aria-pressed', Boolean(b.dataset.boss) === next));
     $('#who-label').textContent = next ? L('الاسم الثلاثي وبعده 3 أرقام', 'Full name (3 names), then 3 digits') : L('الاسم الثلاثي', 'Full name (3 names)');
     who.placeholder = next ? L('زي: محمد سعد خالد 482', 'e.g. Mohamed Saad Khaled 482') : L('زي: أحمد محمد علي', 'e.g. Ahmed Mohamed Ali');
-    say(L('أول مرة؟ اكتب اسمك واختار رقمك<br>وبعد كده ادخل بنفس الاسم والرقم', 'First time? Enter your name and pick a PIN<br>Next time, sign in with the same ones'), false);
+    say(L('أول مرة؟ اكتب اسمك واختار رقمك<br>وبعد كده ادخل بنفس الاسم والرقم', 'First time? Enter your name and a PIN<br>Next time, sign in with the same ones'), false);
   };
   box.querySelectorAll('[data-boss]').forEach((b) => { b.onclick = () => side(Boolean(b.dataset.boss)); });
   side(false);

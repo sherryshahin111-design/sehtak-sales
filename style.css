@@ -435,3 +435,4 @@ dialog .pin { font-size: 40px; font-weight: 900; letter-spacing: 6px; text-align
 [dir=ltr] .line .tag { width: 68px; font-size: 15px; }
 [dir=ltr] #login .lang { left: auto; right: 0; }
 [dir=ltr] #install .lang { left: auto; right: 16px; }
+[dir=ltr] .end b, [dir=ltr] .asks b, [dir=ltr] .rep b, [dir=ltr] .line.op small { unicode-bidi: plaintext; text-align: left; }
