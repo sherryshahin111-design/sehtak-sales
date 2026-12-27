@@ -180,13 +180,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #sheet .safe ~ .glow { flex: none; margin-bottom: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
 .card h2, h2 { font-size: 17px; }
-.share { display: flex; height: 8px; gap: 2px; margin: 10px 0; border-radius: 4px; overflow: hidden; }
-.share i { background: var(--soft); }
-.share i:last-child { background: #ffc42e; }
-.part { background: #2a2145; border-radius: 12px; padding: 8px 12px; color: var(--soft); font-size: 14px; font-weight: 700; }
-.part.pack { background: #3a2c1c; color: #ffc42e; }
-.part div { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
-.part strong { color: #fff; font-size: 26px; font-weight: 900; }
 table { width: 100%; border-collapse: collapse; text-align: center; font-size: 17px; }
 th { font-size: 14px; color: var(--muted); padding: 6px 0; }
 td { border-top: 1px solid var(--line); padding: 9px 0; }

@@ -47,7 +47,6 @@ export function totals(sales, size) {
     else packs += s.quantity;
   }
   const inPacks = cartons * PACKS_PER_CARTON + packs;
-  const cartonShare = inPacks ? Math.round((cartons * PACKS_PER_CARTON * 1000) / inPacks) : 0;
   const words = [
     cartons && countText(cartons, 'carton'),
     packs && countText(packs, 'pack'),
@@ -60,8 +59,6 @@ export function totals(sales, size) {
     text: formatNumber(inPacks / PACKS_PER_CARTON),
     packsText: formatNumber(packs / PACKS_PER_CARTON),
     words: words || '0',
-    cartonPercent: formatNumber(cartonShare / 10),
-    packPercent: formatNumber(inPacks ? (1000 - cartonShare) / 10 : 0),
   };
 }
 
@@ -142,11 +139,6 @@ function box(prefix, parse, format) {
       load(id).splice(i, 0, item);
       save(id);
     },
-    clearDay(d) {
-      const id = monthId(d);
-      months.set(id, load(id).filter((x) => !sameDay(x.time, d)));
-      save(id);
-    },
     raw: (id) => load(id).map(format),
     put(id, rows) { months.set(id, rows.map((row) => parse(row.split(','))).filter(Boolean)); write(prefix + id, load(id).map(format)); },
     forget: () => months.clear(),
@@ -222,28 +214,6 @@ export function statusText(hasSales, hasCash, byMonth) {
   if (hasSales) return `يوجد بيع، ولا يوجد تحصيل ${when}`;
   if (hasCash) return `يوجد تحصيل، ولا يوجد بيع ${when}`;
   return `لا يوجد بيع ولا تحصيل ${when}`;
-}
-
-export function summaryText(byMonth, date) {
-  const list = byMonth ? sales.month(date) : sales.day(date);
-  const money = sumCash(byMonth ? cash.month(date) : cash.day(date));
-  const t = totals(list);
-  const lines = [
-    `*مبيعات صحتك - ${byMonth ? 'شهر' : 'يوم'}*`,
-    byMonth ? monthName(date) : fullDay(date),
-    '',
-    `*الإجمالي المكافئ: ${t.text} كرتون*`,
-    `كراتين فعلية: ${t.cartons} (${t.cartonPercent}%)`,
-    `شدات فعلية: ${t.packs} (${t.packPercent}%)`,
-    '',
-    '*تفصيل الأحجام*',
-    ...Object.keys(SIZES).map((size) => {
-      const s = totals(list, size);
-      return `• ${SIZES[size]}: ${s.empty ? 'لا يوجد' : s.words}`;
-    }),
-  ];
-  lines.push('', money ? `*التحصيل: ${formatMoney(money)} ريال*` : '*التحصيل: لا يوجد*');
-  return lines.join('\n');
 }
 
 // ---- النسخة الاحتياطية: ملف نصي واحد يفتح في الأندرويد والآيفون ----

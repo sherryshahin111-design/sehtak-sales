@@ -3,7 +3,7 @@ import { askOpen, awaited, changedLocally, cloud, login, logout, me, owner, shut
 import {
   backupTime, decodeBackup, encodeBackup, hooks, isBlank, restoreBackup,
   SIZES, UNITS, cash, cleanCount, cleanMoney, englishDigits, firstMonth, formatMoney,
-  parseMoney, repName, sales, sameDay, sameMonth, sumCash, summaryText, timeOn, totals,
+  parseMoney, repName, sales, sameDay, sameMonth, sumCash, timeOn, totals,
 } from './logic.js';
 import {
   L, countText, dayName, english, fullDay, langButton, monthName, sizeName, soldLines, switchLang, timeText, unitName, weekday,
@@ -460,6 +460,11 @@ function reportScreen() {
     ? new Date(date.getFullYear(), date.getMonth() + step, 1)
     : new Date(date.getFullYear(), date.getMonth(), date.getDate() + step));
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const count = list.length + money.length;
+  const more = byMonth ? (state.details ? L('إخفاء الأيام', 'Hide days') : L('أيام الشهر', 'Days of the month'))
+    : state.details ? L('إخفاء العمليات', 'Hide entries') : L(`العمليات (${count})`, `Entries (${count})`);
+  // الخروج آخر الصفحة، حتى لا يُضغط بالغلط.
+  const door = `<div class="row links"><button class="link" id="out">${me.get() ? L('تسجيل خروج', 'Sign out') : cloud.state === 'auth' ? L('الدخول انتهى، ادخل تاني', 'Session ended, sign in again') : L('تسجيل دخول (مندوب أو مشرف)', 'Sign in (rep or supervisor)')}</button></div>`;
   const hint = current ? (byMonth ? L('هذا الشهر', 'This month') : L('اليوم', 'Today')) : !byMonth && sameDay(date, yesterday) ? L('أمس', 'Yesterday') : '';
 
   screen.innerHTML = `${sceneTop(true)}
@@ -473,10 +478,9 @@ function reportScreen() {
       <div class="line cash-row">${ICON.money}${L('التحصيل', 'Cash')}<b>${formatMoney(sumCash(money))} ${L('ريال', 'SR')}</b></div>
       <button class="glow green" id="send">${ICON.send}${L('إرسال للمشرف', 'Send to supervisor')}</button>
       <div class="cloud" id="cloud"></div>
-      <div class="row">${hasData ? `<button class="link" id="more">${state.details ? L('إخفاء التفاصيل', 'Hide details') : L('التفاصيل', 'Details')}</button>` : ''}
+      <div class="row">${hasData ? `<button class="link" id="more">${more}</button>` : ''}
         ${me.get() ? '' : `<button class="link" id="backup">${ICON.safe}${L('نسخة احتياطية', 'Backup')}</button>`}</div>
-        <div class="row links"><button class="link" id="out">${me.get() ? L('تسجيل خروج', 'Sign out') : cloud.state === 'auth' ? L('الدخول انتهى، ادخل تاني', 'Session ended, sign in again') : L('تسجيل دخول (مندوب أو مشرف)', 'Sign in (rep or supervisor)')}</button></div>
-      ${hasData && state.details ? details(list, money, t) : ''}
+      ${me.get() ? '' : door}${hasData && state.details ? details(list, money, t) : ''}${me.get() ? door : ''}
     </div>`;
 
   drawScene(t, true);
@@ -496,15 +500,14 @@ function reportScreen() {
   $('#out').onclick = () => (me.get() ? leave() : showLogin());
   showCloud();
   if (!hasData) return;
-  $('#more').onclick = () => { state.details = !state.details; render(); };
+  $('#more').onclick = () => {
+    state.details = !state.details;
+    render();
+    // عند الفتح تنزل الصفحة، فتكون العمليات أمامه على طول.
+    if (state.details) scrollTo(0, scrollY + $('#more').getBoundingClientRect().top - $('.scene').offsetTop - parseFloat(getComputedStyle($('.scene')).paddingTop) - 12);
+  };
   if (!state.details) return;
   bindCash(money);
-  $('#copy').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(summaryText(byMonth, date));
-      notice(L('تم نسخ الملخص', 'Summary copied'));
-    } catch { notice(L('لم يتم النسخ', 'Not copied')); }
-  };
   screen.querySelectorAll('[data-sale]').forEach((b) => {
     const s = list[b.dataset.sale];
     b.onclick = () => removeWithUndo(sales, s, L(`حُذفت: ${countText(s.quantity, s.unit)} ${sizeName(s.size)}`, `Deleted: ${countText(s.quantity, s.unit)} · ${sizeName(s.size)}`));
@@ -517,49 +520,33 @@ function reportScreen() {
       scrollTo(0, 0);
     };
   });
-  if ($('#clear')) {
-    $('#clear').onclick = async () => {
-      const yes = await ask(`<h2>${L('تصفير هذا اليوم؟', 'Clear this day?')}</h2><p>${L(`ستُحذف كل عمليات بيع ${dayName(date)} (${list.length})
-        بإجمالي ${t.text} كرتون، وتُخصم من إجمالي الشهر. التحصيل لا يُحذف. لا يمكن التراجع عن هذه الخطوة.`, `All sales on ${dayName(date)} (${list.length}), ${t.text} cartons in total, will be deleted and taken off the month total. Cash is not deleted. This can’t be undone.`)}</p>
-        <div class="acts"><button value="">${L('إلغاء', 'Cancel')}</button><button class="bad" value="ok">${L('نعم، صفّر', 'Yes, clear')}</button></div>`);
-      if (!yes) return;
-      sales.clearDay(date);
-      render();
-      notice(L('تم التصفير', 'Cleared'));
-    };
-  }
 }
 
+/** في اليوم: كل بيع وتحصيل بوقته. وفي الشهر: كل يوم وإجماليه. وبعدهم مجموع كل حجم. */
 function details(list, money, t) {
-  const locked = !state.byMonth && Boolean(shut(state.date));
   const parts = [];
-  if (list.length) {
-    parts.push(`<div class="card"><h2>${L('النسب', 'Shares')}</h2>
-      <div class="share">${t.cartons ? `<i style="flex:${t.cartonPercent}"></i>` : ''}<i style="flex:${t.packPercent}"></i></div>
-      <div class="row"><div class="part">${L('كراتين فعلية', 'Actual cartons')}<div><strong>${t.cartons}</strong><span dir="ltr">${t.cartonPercent}%</span></div></div>
-        <div class="part pack">${L('شدات فعلية', 'Actual packs')}<div><strong>${t.packs}</strong><span dir="ltr">${t.packPercent}%</span></div></div></div></div>`);
-    const row = (label, x) => `<tr><td>${label}</td><td>${x.cartons}</td><td>${x.packs}</td><td>${x.text}</td></tr>`;
-    parts.push(`<div class="card"><h2>${L('تفصيل الأحجام', 'By size')}</h2><table><tr><th>${L('الحجم', 'Size')}</th><th>${L('كرتون', 'Cartons')}</th><th>${L('شدة', 'Packs')}</th><th>${L('المكافئ', 'Net')}</th></tr>
-      ${Object.keys(SIZES).map((s) => row(sizeName(s), totals(list, s))).join('')}${row(L('الكل', 'Total'), t)}</table></div>`);
-  }
-  parts.push(`<button class="outline" id="copy">${L('نسخ الملخص', 'Copy summary')}</button>`);
   if (state.byMonth) {
     const days = new Map();
     const day = (x) => days.get(x.time.getDate())
       || days.set(x.time.getDate(), { time: x.time, sales: [], cash: [] }).get(x.time.getDate());
     for (const x of list) day(x).sales.push(x);
     for (const x of money) day(x).cash.push(x);
-    parts.push(`<h2>${L('أيام الشهر', 'Days of the month')}</h2><div class="list">${[...days].sort((a, b) => b[0] - a[0])
+    parts.push(`<div class="list">${[...days].sort((a, b) => b[0] - a[0])
       .map(([d, x]) => `<button class="line day" data-day="${d}">${dayName(x.time)}<b>${x.sales.length ? L(`${totals(x.sales).text} كرتون`, `${totals(x.sales).text} cartons`) : L('لا يوجد بيع', 'No sales')}
         <small>${x.cash.length ? L(`${formatMoney(sumCash(x.cash))} ريال`, `${formatMoney(sumCash(x.cash))} SR`) : L('لا يوجد تحصيل', 'No cash')}</small></b></button>`).join('')}</div>`);
-    return parts.join('');
-  }
-  if (money.length) parts.push(`<h2>${L('التحصيل', 'Cash')} (${money.length})</h2><div class="list">${cashLines(money, locked)}</div>`);
-  if (list.length) {
-    parts.push(`<div class="head"><h2>${L('العمليات', 'Entries')} (${list.length})</h2>${locked ? '' : `<button id="clear">${L('تصفير اليوم', 'Clear day')}</button>`}</div>
-      <div class="list">${list.map((s, i) => `<div class="line"><span class="tag ${s.unit}">${sizeName(s.size)}</span>
+  } else {
+    const locked = Boolean(shut(state.date));
+    if (list.length) {
+      parts.push(`<h2>${L('البيع', 'Sales')} (${list.length})</h2><div class="list">${list.map((s, i) => `<div class="line"><span class="tag ${s.unit}">${sizeName(s.size)}</span>
         <b>${countText(s.quantity, s.unit)}</b><time>${timeText(s.time)}</time>
         ${locked ? '' : `<button class="del" data-sale="${i}" aria-label="${L('حذف العملية', 'Delete entry')}">${ICON.bin}</button>`}</div>`).reverse().join('')}</div>`);
+    }
+    if (money.length) parts.push(`<h2>${L('التحصيل', 'Cash')} (${money.length})</h2><div class="list">${cashLines(money, locked)}</div>`);
+  }
+  if (list.length) {
+    const row = (label, x) => `<tr><td>${label}</td><td>${x.cartons}</td><td>${x.packs}</td><td>${x.text}</td></tr>`;
+    parts.push(`<div class="card"><h2>${L('مجموع كل حجم', 'Total per size')}</h2><table><tr><th>${L('الحجم', 'Size')}</th><th>${L('كرتون', 'Cartons')}</th><th>${L('شدة', 'Packs')}</th><th>${L('الصافي', 'Net')}</th></tr>
+      ${Object.keys(SIZES).map((s) => row(sizeName(s), totals(list, s))).join('')}${row(L('الكل', 'Total'), t)}</table></div>`);
   }
   return parts.join('');
 }
